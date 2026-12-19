@@ -82,9 +82,11 @@ service cloud.firestore {
         && request.resource.data.driverId == getAfter(/databases/$(database)/documents/trips/$(request.resource.data.tripId)).data.get('driverId', '');
       allow update: if can('bookings')
         || (can('trips') && only(['driverId']))
-        || (isDriver() && resource.data.driverId == myDrv() && only(['boarded','payStatus'])
+        || (isDriver() && resource.data.driverId == myDrv() && only(['boarded','payStatus','arrived'])
             && (request.resource.data.payStatus == resource.data.payStatus
                 || (resource.data.payStatus == 'cash' && request.resource.data.payStatus == 'paid')))
+        // الراكب: يقول "ركبت"
+        || (ok() && resource.data.uid == request.auth.uid && only(['boarded']) && request.resource.data.boarded == true)
         || (ok() && resource.data.uid == request.auth.uid
             && resource.data.payStatus in ['pending','rejected']
             && only(['payRef','payStatus'])
