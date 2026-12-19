@@ -1,0 +1,5 @@
+# سيرفر توصيل الإشعارات على Cloudflare (الكود في push-cf/worker.js)
+name = "minya-bus"
+main = "push-cf/worker.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
