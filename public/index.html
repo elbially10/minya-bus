@@ -154,7 +154,7 @@ main.enter>*{animation:rise .55s cubic-bezier(.2,.8,.2,1) both;animation-delay:c
 .sk{height:120px;border-radius:24px;background:linear-gradient(90deg,var(--gl) 0,var(--gl2) 50%,var(--gl) 100%);background-size:200% 100%;animation:sk 1.2s linear infinite}
 @keyframes sk{to{background-position:-200% 0}}
 </style>
-<main id="main" aria-live="polite"><div class="sk"></div><div class="sk" style="margin-top:12px;height:300px"></div></main>
+<main id="main" aria-live="polite" style="padding-bottom:16px"><div class="sk"></div><div class="sk" style="margin-top:12px;height:300px"></div></main>
 
 <style>
 nav{position:fixed;bottom:12px;inset-inline:12px;z-index:20;padding-bottom:env(safe-area-inset-bottom)}
@@ -255,6 +255,13 @@ nav em{position:absolute;top:5px;inset-inline-end:20%;background:var(--red);colo
 @keyframes lp{to{box-shadow:0 0 0 10px transparent}}
 @media print{body{background:#fff}.scene,nav,.demo,main,.sheet>button,.sheet>p{display:none!important}.ov{position:static;background:none}.sheet{max-height:none;background:none;border:0}}
 </style>
+<style>
+.credit{max-width:680px;margin:6px auto 0;padding:14px 16px 120px;text-align:center;font-size:12.5px;color:var(--mut);direction:ltr;letter-spacing:.2px}
+.credit b{color:var(--ink);font-family:Alexandria,sans-serif;font-weight:700}
+.credit a{color:var(--sand);text-decoration:none;font-weight:700}
+.credit::before{content:"";display:block;width:60px;height:2px;margin:0 auto 10px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--sun),transparent)}
+</style>
+<footer class="credit">Designed By <b>Mahmoud Elbialy</b><br><a href="tel:01063468432">01063468432</a></footer>
 <nav id="nav" class="hide"><div id="navIn"></div></nav>
 <div id="ov" class="ov hide"><div class="sheet" id="sheet"></div></div>
 <div id="toast" class="toast hide"></div>
