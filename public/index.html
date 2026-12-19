@@ -482,14 +482,14 @@ function FireAPI(){
 const api=DEMO?DemoAPI():FireAPI();
 
 /* ========= الخريطة ========= */
-const ROUTE=[[31.130,31.642,'منية النصر'],[31.040,31.380,'المنصورة'],[30.885,31.462,'السنبلاوين'],[30.587,31.502,'الزقازيق'],[30.420,31.560,'بلبيس'],[30.230,31.475,'العبور'],[30.170,31.410,'موقف السلام']];
-const TOWNS=[[30.725,31.258,'ميت غمر'],[30.942,31.290,'أجا'],[30.513,31.348,'منيا القمح'],[30.300,31.742,'العاشر من رمضان'],[31.193,31.522,'شربين'],[30.970,31.640,'دكرنس'],[30.700,31.640,'ههيا']];
+const ROUTE=[[31.130,31.642,'منية النصر'],[31.088,31.595,'دكرنس'],[31.040,31.380,'المنصورة'],[31.008,31.368,'كوبري سندوب'],[30.942,31.290,'أجا'],[30.716,31.259,'ميت غمر'],[30.400,31.215,'طريق شبرا بنها الحر'],[30.150,31.268,'الكارتة'],[30.170,31.410,'موقف السلام']];
+const TOWNS=[[30.885,31.462,'السنبلاوين'],[30.466,31.185,'بنها'],[30.587,31.502,'الزقازيق'],[31.193,31.522,'شربين'],[30.354,31.201,'طوخ']];
 const hav=(a,b,c,d)=>{const t=x=>x*Math.PI/180,dl=t(c-a),dn=t(d-b),h=Math.sin(dl/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(dn/2)**2;return 12742*Math.asin(Math.sqrt(h))};
 const brg=(a,b,c,d)=>{const t=x=>x*Math.PI/180,y=Math.sin(t(d-b))*Math.cos(t(c)),x=Math.cos(t(a))*Math.sin(t(c))-Math.sin(t(a))*Math.cos(t(c))*Math.cos(t(d-b));return (Math.atan2(y,x)*180/Math.PI+360)%360};
 function densify(pts){const o=[];for(let i=0;i<pts.length-1;i++){const [a,b]=pts[i],[c,d]=pts[i+1],n=Math.max(4,Math.round(hav(a,b,c,d)/1.2));for(let k=0;k<n;k++){const f=k/n,w=Math.sin(f*Math.PI*3)*.012*(i%2?1:-1);o.push([a+(c-a)*f+w*(d-b)*3,b+(d-b)*f-w*(c-a)*.6])}}o.push(pts[pts.length-1]);return o}
 let roadP=null,roadQ=null;
 function roadPath(){return roadQ||=(async()=>{let P=densify(ROUTE.map(r=>[r[0],r[1]]));
-  if(!DEMO){let c=null;try{c=JSON.parse(localStorage.getItem('mb-road')||'null')}catch(e){}if(c?.length>50)P=c;else try{const q=ROUTE.map(r=>r[1]+','+r[0]).join(';'),ac=new AbortController(),tm=setTimeout(()=>ac.abort(),5000),j=await(await fetch('https://router.project-osrm.org/route/v1/driving/'+q+'?overview=full&geometries=geojson',{signal:ac.signal})).json();clearTimeout(tm);if(j.routes?.[0]){P=j.routes[0].geometry.coordinates.map(([o,a])=>[+a.toFixed(5),+o.toFixed(5)]);try{localStorage.setItem('mb-road',JSON.stringify(P))}catch(e){}}}catch(e){}}
+  if(!DEMO){let c=null;try{c=JSON.parse(localStorage.getItem('mb-road2')||'null')}catch(e){}if(c?.length>50)P=c;else try{const q=ROUTE.map(r=>r[1]+','+r[0]).join(';'),ac=new AbortController(),tm=setTimeout(()=>ac.abort(),5000),j=await(await fetch('https://router.project-osrm.org/route/v1/driving/'+q+'?overview=full&geometries=geojson',{signal:ac.signal})).json();clearTimeout(tm);if(j.routes?.[0]){P=j.routes[0].geometry.coordinates.map(([o,a])=>[+a.toFixed(5),+o.toFixed(5)]);try{localStorage.setItem('mb-road2',JSON.stringify(P))}catch(e){}}}catch(e){}}
   return roadP=P})()}
 const pathFor=dir=>{const P=roadP||densify(ROUTE.map(r=>[r[0],r[1]]));return dir==='back'?[...P].reverse():P};
 function nearIdx(P,lat,lng){let b=0,bd=1e9;for(let i=0;i<P.length;i++){const d=(P[i][0]-lat)**2+(P[i][1]-lng)**2;if(d<bd){bd=d;b=i}}return b}
@@ -523,7 +523,7 @@ async function makeMap(el,opt={}){
   if(opt.onPick)m.on('click',e=>{o.pick(e.latlng.lat,e.latlng.lng);opt.onPick(e.latlng.lat,e.latlng.lng)});
   setTimeout(()=>m.invalidateSize(),250);return o}
 /* معاينة شكل الخريطة: ?maptest */
-if(/[?&]maptest/.test(location.search))setTimeout(async()=>{const d=document.createElement('div');d.className='map';d.style.cssText='position:fixed;inset:0;height:auto;z-index:9999;margin:0;border-radius:0';document.body.appendChild(d);const mp=await makeMap(d,{});const P=pathFor('go');let i=0;mp.van(P[0][0],P[0][1]);setInterval(()=>{i=Math.min(P.length-1,i+3);mp.van(P[i][0],P[i][1])},2000)},400);
+if(/[?&]maptest/.test(location.search))setTimeout(async()=>{const d=document.createElement('div');d.className='map';d.style.cssText='position:fixed;inset:0;height:auto;z-index:9999;margin:0;border-radius:0';document.body.appendChild(d);const mp=await makeMap(d,{});const P=pathFor('go');let i=0;if(/maptest=fit/.test(location.search)){mp.fit();return}mp.van(P[0][0],P[0][1]);setInterval(()=>{i=Math.min(P.length-1,i+3);mp.van(P[i][0],P[i][1])},2000)},400);
 function svgMap(el,opt){
   const cl=Math.cos(30.65*Math.PI/180),X=o=>(o-31)*1000*cl,Y=a=>(31.4-a)*1000,P=pathFor('go');
   let r=11;const R=()=>(r=(r*9301+49297)%233280)/233280;
