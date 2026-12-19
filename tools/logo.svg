@@ -1,76 +1,83 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
     <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff6d6"/><stop offset=".28" stop-color="#ffd877"/><stop offset=".5" stop-color="#e9a83a"/><stop offset=".62" stop-color="#ffe39a"/><stop offset="1" stop-color="#c47a1e"/>
+      <stop offset="0" stop-color="#fffbe6"/><stop offset=".3" stop-color="#ffdf7e"/><stop offset=".52" stop-color="#f0a832"/><stop offset=".66" stop-color="#ffe9a8"/><stop offset="1" stop-color="#d4861f"/>
     </linearGradient>
-    <linearGradient id="goldH" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="700" y2="700" spreadMethod="reflect">
-      <stop offset="0" stop-color="#fff1c2"/><stop offset=".35" stop-color="#f1b84c"/><stop offset=".6" stop-color="#ffe7a6"/><stop offset="1" stop-color="#b8701a"/>
+    <linearGradient id="goldU" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="600" y2="600" spreadMethod="reflect">
+      <stop offset="0" stop-color="#fff1c2"/><stop offset=".4" stop-color="#f1b84c"/><stop offset=".7" stop-color="#ffe7a6"/><stop offset="1" stop-color="#b8701a"/>
     </linearGradient>
-    <linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="90" y1="0" x2="934" y2="0">
-      <stop offset="0" stop-color="#f5cf7a" stop-opacity="0"/><stop offset=".5" stop-color="#f5cf7a"/><stop offset="1" stop-color="#f5cf7a" stop-opacity="0"/>
-    </linearGradient>
-    <radialGradient id="shade" cx="50%" cy="50%" r="50%"><stop offset=".72" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
-    <linearGradient id="vbody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#15505b"/><stop offset=".55" stop-color="#0b2c33"/><stop offset="1" stop-color="#061a1f"/></linearGradient>
+    <linearGradient id="side" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#e9edef"/><stop offset="1" stop-color="#aab5ba"/></linearGradient>
+    <linearGradient id="front" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f4f7f8"/><stop offset="1" stop-color="#c9d2d6"/></linearGradient>
+    <linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a8792"/><stop offset=".45" stop-color="#11313a"/><stop offset="1" stop-color="#060f12"/></linearGradient>
+    <radialGradient id="hl" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffffff"/><stop offset=".4" stop-color="#fff4c8"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
+    <radialGradient id="rim" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#7d888c"/></radialGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff6d2" stop-opacity=".7"/><stop offset="1" stop-color="#fff6d2" stop-opacity="0"/></linearGradient>
+    <linearGradient id="streak" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3fe0e8" stop-opacity="0"/><stop offset=".7" stop-color="#3fe0e8" stop-opacity=".8"/><stop offset="1" stop-color="#bff8ff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="streakO" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff7a45" stop-opacity="0"/><stop offset=".7" stop-color="#ffb24c" stop-opacity=".9"/><stop offset="1" stop-color="#fff0c8" stop-opacity="0"/></linearGradient>
+    <clipPath id="sideC2"><path d="M30 120 L336 74 L428 172 L436 330 L30 300 Z"/></clipPath>
     <clipPath id="sq"><rect width="1024" height="1024" rx="{R}"/></clipPath>
   </defs>
   <g clip-path="url(#sq)">
     <image href="logo-bg.jpg" xlink:href="logo-bg.jpg" x="0" y="0" width="1024" height="1024"/>
-    <!-- الميدالية -->
-    <circle cx="512" cy="330" r="250" fill="url(#shade)"/>
-    <circle cx="512" cy="330" r="258" fill="none" stroke="#061418" stroke-width="20"/>
-    <circle cx="512" cy="330" r="262" fill="none" stroke="url(#goldH)" stroke-width="12"/>
-    <circle cx="512" cy="330" r="280" fill="none" stroke="url(#goldH)" stroke-width="3" opacity=".8"/>
-    <g fill="url(#goldH)">
-      <circle cx="512" cy="50" r="7"/><circle cx="232" cy="330" r="5"/><circle cx="792" cy="330" r="5"/>
+    <!-- خطوط سرعة -->
+    <g stroke-linecap="round">
+      <path d="M-20 560 L420 520" stroke="url(#streak)" stroke-width="6"/>
+      <path d="M-20 600 L380 572" stroke="url(#streakO)" stroke-width="9"/>
+      <path d="M-20 650 L340 632" stroke="url(#streak)" stroke-width="4"/>
+      <path d="M560 470 L1044 440" stroke="url(#streakO)" stroke-width="5" opacity=".7"/>
     </g>
-    <!-- خط دهبي تحت العربية -->
-    <path d="M90 708 Q 512 640 934 708" fill="none" stroke="url(#fade)" stroke-width="6"/>
-    <path d="M150 726 Q 512 668 874 726" fill="none" stroke="url(#fade)" stroke-width="2.5" opacity=".7"/>
-    <!-- الميكروباص -->
-    <g transform="translate(222 538)">
-      <defs>
-        <clipPath id="vb"><path d="M20 140 L20 42 Q20 14 48 12 L402 8 Q440 8 462 30 L520 92 Q540 104 545 124 L548 140 Q548 152 536 152 L470 152 A42 42 0 0 0 386 152 L178 152 A42 42 0 0 0 94 152 L34 152 Q20 152 20 140 Z"/></clipPath>
-        <linearGradient id="pearl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#eef1f2"/><stop offset="1" stop-color="#b9c3c7"/></linearGradient>
-        <linearGradient id="glass2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b6f7a"/><stop offset=".5" stop-color="#0d2a31"/><stop offset="1" stop-color="#071519"/></linearGradient>
-        <radialGradient id="rim" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#8d989c"/></radialGradient>
-      </defs>
-      <ellipse cx="290" cy="188" rx="290" ry="16" fill="#000" opacity=".55"/>
-      <path d="M548 112 L700 84 L700 160 Z" fill="#fff3c4" opacity=".18"/>
-      <g stroke="url(#goldH)" stroke-width="6" stroke-linecap="round" opacity=".85">
-        <line x1="-60" y1="62" x2="-6" y2="62"/><line x1="-90" y1="92" x2="-4" y2="92"/><line x1="-55" y1="122" x2="-6" y2="122"/>
+    <!-- أرضية لامعة -->
+    <ellipse cx="440" cy="760" rx="420" ry="40" fill="#000" opacity=".55"/>
+    <ellipse cx="420" cy="748" rx="330" ry="14" fill="#ffcf7a" opacity=".25"/>
+    <!-- الميكروباص بزاوية -->
+    <g transform="translate(96 372) scale(1.1)">
+      <path d="M574 228 L980 160 L980 340 L574 262 Z" fill="url(#beam)" opacity=".55"/>
+      <!-- السقف -->
+      <path d="M30 120 L52 104 L320 66 L336 74 Z" fill="#e3e9ec"/>
+      <path d="M320 66 L336 74 L486 96 L470 88 Z" fill="#d2dbdf"/>
+      <!-- الجنب -->
+      <path d="M30 120 L336 74 L428 172 L436 330 L30 300 Z" fill="url(#side)"/>
+      <g clip-path="url(#sideC2)">
+        <path d="M20 262 L440 290 L440 345 L20 320 Z" fill="#1b2326"/>
+        <path d="M20 222 L440 244 L440 256 L20 234 Z" fill="url(#goldU)"/>
+        <path d="M30 128 L336 82" stroke="#fff" stroke-width="10" opacity=".7"/>
       </g>
-      <path d="M20 140 L20 42 Q20 14 48 12 L402 8 Q440 8 462 30 L520 92 Q540 104 545 124 L548 140 Q548 152 536 152 L470 152 A42 42 0 0 0 386 152 L178 152 A42 42 0 0 0 94 152 L34 152 Q20 152 20 140 Z" fill="url(#pearl)"/>
-      <g clip-path="url(#vb)">
-        <rect x="0" y="130" width="600" height="40" fill="#1b2326"/>
-        <rect x="0" y="88" width="600" height="5" fill="url(#goldH)"/>
-        <path d="M20 20 L560 14" stroke="#fff" stroke-width="10" opacity=".6"/>
-      </g>
-      <path d="M20 140 L20 42 Q20 14 48 12 L402 8 Q440 8 462 30 L520 92 Q540 104 545 124 L548 140 Q548 152 536 152 L470 152 A42 42 0 0 0 386 152 L178 152 A42 42 0 0 0 94 152 L34 152 Q20 152 20 140 Z" fill="none" stroke="#0a2228" stroke-width="3.5" stroke-linejoin="round"/>
-      <rect x="46" y="27" width="80" height="54" rx="9" fill="url(#glass2)"/>
-      <rect x="136" y="26" width="80" height="55" rx="9" fill="url(#glass2)"/>
-      <rect x="226" y="25" width="80" height="56" rx="9" fill="url(#glass2)"/>
-      <rect x="316" y="24" width="76" height="57" rx="9" fill="url(#glass2)"/>
-      <path d="M404 24 Q428 24 442 40 L478 81 L404 81 Z" fill="url(#glass2)"/>
-      <path d="M54 33 L82 33 L54 64 Z" fill="#fff" opacity=".22"/><path d="M412 30 L432 30 L412 52 Z" fill="#fff" opacity=".2"/>
-      <line x1="398" y1="84" x2="398" y2="130" stroke="#8d989c" stroke-width="2"/>
-      <rect x="372" y="100" width="18" height="4" rx="2" fill="#8d989c"/>
-      <text x="270" y="124" font-family="Lalezar" font-size="34" text-anchor="middle" fill="#0b2a31">{NAME}</text>
-      <path d="M512 102 L540 108 Q545 116 544 122 L520 120 Z" fill="#fff8d6" stroke="#0a2228" stroke-width="2"/>
-      <rect x="18" y="104" width="8" height="18" rx="3" fill="#ff5a5a"/>
-      <path d="M456 46 L470 46 L472 58 L458 58 Z" fill="#1b2326"/>
-      <g><circle cx="136" cy="152" r="34" fill="#0b0f11"/><circle cx="136" cy="152" r="21" fill="url(#rim)"/><circle cx="136" cy="152" r="7" fill="url(#goldH)"/></g>
-      <g><circle cx="428" cy="152" r="34" fill="#0b0f11"/><circle cx="428" cy="152" r="21" fill="url(#rim)"/><circle cx="428" cy="152" r="7" fill="url(#goldH)"/></g>
+      <!-- شبابيك الجنب -->
+      <path d="M50 132 L120 123 L120 192 L50 196 Z" fill="url(#gl)"/>
+      <path d="M130 121 L200 112 L200 188 L130 191 Z" fill="url(#gl)"/>
+      <path d="M210 110 L280 101 L280 184 L210 187 Z" fill="url(#gl)"/>
+      <path d="M290 99 L334 92 L398 168 L290 182 Z" fill="url(#gl)"/>
+      <path d="M58 138 L80 136 L58 165 Z" fill="#fff" opacity=".2"/><path d="M138 127 L160 124 L138 156 Z" fill="#fff" opacity=".2"/>
+      <text transform="translate(200 216) skewY(3)" font-family="Lalezar" font-size="40" text-anchor="middle" fill="#0b2a31">{VAN}</text>
+      <!-- الزجاج الأمامي (مايل) -->
+      <path d="M336 74 L486 96 L568 192 L428 172 Z" fill="url(#gl)"/>
+      <path d="M352 82 L404 90 L436 150 Z" fill="#fff" opacity=".2"/>
+      <!-- الوش -->
+      <path d="M428 172 L568 192 L578 300 L436 330 Z" fill="url(#front)"/>
+      <path d="M430 196 L570 210 L571 220 L431 207 Z" fill="url(#goldU)"/>
+      <path d="M440 226 L488 228 L488 252 L441 254 Z" fill="#20292c"/><ellipse cx="464" cy="240" rx="21" ry="10" fill="url(#hl)"/>
+      <path d="M528 230 L572 232 L573 256 L528 256 Z" fill="#20292c"/><ellipse cx="550" cy="244" rx="21" ry="10" fill="url(#hl)"/>
+      <path d="M492 229 L524 230 L524 254 L492 254 Z" fill="#11181b"/>
+      <g stroke="#9aa6ab" stroke-width="2"><line x1="494" y1="236" x2="522" y2="237"/><line x1="494" y1="243" x2="522" y2="244"/><line x1="494" y1="250" x2="522" y2="250"/></g>
+      <path d="M434 268 L576 266 L578 300 L436 330 Z" fill="#1b2326"/>
+      <path d="M446 284 L470 284 L470 294 L446 296 Z" fill="#ffd27a"/><path d="M546 280 L568 280 L568 290 L546 291 Z" fill="#ffd27a"/>
+      <path d="M424 172 L406 170 L404 198 L422 200 Z" fill="#1b2326"/>
+      <!-- عجل -->
+      <g><ellipse cx="112" cy="302" rx="44" ry="50" fill="#0a0e10"/><ellipse cx="112" cy="302" rx="26" ry="30" fill="url(#rim)"/><ellipse cx="112" cy="302" rx="9" ry="10" fill="url(#goldU)"/></g>
+      <g><ellipse cx="360" cy="322" rx="48" ry="54" fill="#0a0e10"/><ellipse cx="360" cy="322" rx="29" ry="33" fill="url(#rim)"/><ellipse cx="360" cy="322" rx="10" ry="11" fill="url(#goldU)"/></g>
+      <path d="M30 120 L336 74 L486 96 L568 192 L578 300 L436 330 L30 300 Z" fill="none" stroke="#071a1f" stroke-width="3" stroke-linejoin="round" opacity=".6"/>
+      <path d="M428 172 L436 330" stroke="#8d989c" stroke-width="2"/>
     </g>
     <!-- الاسم -->
     <g font-family="Lalezar" text-anchor="middle">
-      <text x="512" y="858" font-size="168" fill="none" stroke="#03100f" stroke-width="22" stroke-linejoin="round" opacity=".9">{NAME}</text>
-      <text x="512" y="866" font-size="168" fill="#000" opacity=".4">{NAME}</text>
-      <text x="512" y="858" font-size="168" fill="url(#gold)">{NAME}</text>
-      <line x1="300" y1="905" x2="430" y2="905" stroke="url(#goldH)" stroke-width="3"/>
-      <line x1="594" y1="905" x2="724" y2="905" stroke="url(#goldH)" stroke-width="3"/>
-      <text x="512" y="925" font-size="62" fill="#fff8ea">{SUB}</text>
-      <text x="512" y="990" font-size="40" fill="#f5cf7a">{TAG}</text>
+      <text x="512" y="880" font-size="210" fill="none" stroke="#020a0b" stroke-width="40" stroke-linejoin="round">{NAME}</text>
+      <text x="512" y="880" font-size="210" fill="none" stroke="#ff7a45" stroke-width="16" stroke-linejoin="round">{NAME}</text>
+      <text x="512" y="890" font-size="210" fill="#5a2a08">{NAME}</text>
+      <text x="512" y="880" font-size="210" fill="url(#gold)">{NAME}</text>
+      <text x="512" y="952" font-size="78" fill="none" stroke="#020a0b" stroke-width="14" stroke-linejoin="round">{SUB}</text>
+      <text x="512" y="952" font-size="78" fill="#fff8ea">{SUB}</text>
+      <text x="512" y="993" font-size="30" fill="#f5cf7a" opacity=".95">{TAG}</text>
     </g>
   </g>
-  <rect x="7" y="7" width="1010" height="1010" rx="{R}" fill="none" stroke="url(#goldH)" stroke-width="8" opacity=".75"/>
+  <rect x="7" y="7" width="1010" height="1010" rx="{R}" fill="none" stroke="url(#goldU)" stroke-width="10" opacity=".85"/>
 </svg>
