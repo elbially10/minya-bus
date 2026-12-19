@@ -70,7 +70,7 @@ service cloud.firestore {
       allow delete: if can('trips') || (isDriver() && resource.data.driverId == myDrv() && resource.data.get('taken', []).size() == 0);
       allow update: if can('trips')
         || (can('bookings') && only(['taken','seatNames']))
-        || (isDriver() && resource.data.get('driverId', '') == myDrv() && only(['live','cancelled']))
+        || (isDriver() && resource.data.get('driverId', '') == myDrv() && only(['live','cancelled','hidden']))
         || (ok() && only(['taken','seatNames'])
             && request.resource.data.taken.hasAll(resource.data.taken)
             && request.resource.data.taken.size() <= 14);

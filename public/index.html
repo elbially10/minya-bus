@@ -95,6 +95,7 @@ label{display:block;font-size:14px;color:var(--mut);margin:12px 0 5px;font-weigh
 .heroT h1{font-size:clamp(28px,7vw,44px)}.heroT p{margin:6px 0 0;opacity:.9}
 .scene.sm .heroT{opacity:0;pointer-events:none}
 .pwb{position:relative}.pwb input{padding-left:52px}.pwb button{position:absolute;left:6px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:20px;padding:8px;cursor:pointer;opacity:.75}
+.chips{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.xbtn{width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,93,108,.45);background:rgba(255,93,108,.14);color:#ff8a95;font:700 14px/1 sans-serif;display:grid;place-items:center;padding:0;cursor:pointer;order:9}
 .demo{max-width:680px;margin:10px auto 0;padding:0 16px;font-size:12px;color:var(--mut)}
 </style>
 <header class="scene" id="scene">
@@ -160,7 +161,7 @@ main.enter>*{animation:rise .55s cubic-bezier(.2,.8,.2,1) both;animation-delay:c
 .seat{aspect-ratio:1/1.08;min-height:58px;padding:0;border-radius:18px 18px 10px 10px;background:rgba(57,214,200,.08);border:2px solid rgba(57,214,200,.55);color:var(--nile);font:800 19px Alexandria,sans-serif}
 .seat::after{content:"";position:absolute;inset:auto 16% 7px;height:5px;border-radius:4px;background:currentColor;opacity:.35}
 .seat:hover:not(:disabled){box-shadow:0 0 0 4px rgba(57,214,200,.15)}
-.seat .sn{display:block;font:600 11px 'IBM Plex Sans Arabic',sans-serif;margin-top:-2px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 3px}
+.seat .sn{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font:600 10px/1.2 'IBM Plex Sans Arabic',sans-serif;margin-top:-2px;max-width:100%;overflow:hidden;word-break:break-word;padding:0 3px}
 .seat.t{background:repeating-linear-gradient(135deg,rgba(255,255,255,.05) 0 6px,transparent 6px 12px);border-color:rgba(255,255,255,.12);color:rgba(255,255,255,.3)}
 .seat.m{background:var(--sand);border-color:var(--sand);color:#2a1a07;box-shadow:0 0 22px rgba(245,207,122,.55);animation:pop .35s both}
 .drv{display:grid;place-items:center;align-content:center;gap:2px;border:2px solid rgba(255,255,255,.25);border-radius:18px 18px 10px 10px;font-size:12px;color:var(--mut);background:rgba(0,0,0,.2)}
@@ -237,7 +238,7 @@ nav em{position:absolute;top:5px;inset-inline-end:20%;background:var(--red);colo
 .acts button,.acts a{min-height:40px;padding:0 14px;font-size:14px;border-radius:13px}
 .acts a.wa{color:#25d366}.dv{max-width:380px;margin:12px auto 0;padding:16px;border-radius:40px 40px 18px 18px;border:2px solid rgba(255,255,255,.18);background:rgba(0,0,0,.15)}
 .ds{position:relative;display:grid;align-content:center;justify-items:center;gap:1px;min-height:74px;padding:6px 4px;border-radius:14px 14px 8px 8px;border:2px dashed rgba(255,255,255,.15);font-size:12px;line-height:1.2;text-align:center;background:transparent;color:var(--mut)}
-.ds i{font-style:normal;font:800 13px Alexandria,sans-serif;opacity:.8}.ds b{font-size:13.5px;color:var(--ink);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ds small{font-size:11px;opacity:.85}
+.ds i{font-style:normal;font:800 13px Alexandria,sans-serif;opacity:.8}.ds b{font-size:12px;color:var(--ink);max-width:100%;line-height:1.25;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.ds small{font-size:11px;opacity:.85}
 .ds.wait{border:2px solid var(--sand);background:rgba(245,207,122,.12)}.ds.arr{border:2px solid var(--sun);background:rgba(255,122,69,.16);animation:pop .5s both}.ds.ok{border:2px solid var(--grn);background:rgba(63,214,143,.16)}.ds.ok::after{content:'✓';position:absolute;top:4px;left:7px;color:var(--grn);font-weight:800}
 .lg .w::before{background:rgba(245,207,122,.3);border-color:var(--sand)}.lg .a::before{background:rgba(255,122,69,.3);border-color:var(--sun)}.lg .o::before{background:rgba(63,214,143,.3);border-color:var(--grn)}
 .kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;margin:14px 0}.kv dt{color:var(--mut)}.kv dd{margin:0;font-weight:700}
@@ -383,7 +384,7 @@ function DemoAPI(){
     watchMe(uid,cb){return sub(()=>{const u=S.users.find(x=>x.uid===uid);cb(u?strip(u):null)})},
     async logout(){S.session=null;emit()},
     watchTrips(cb){return sub(()=>cb(cp(S.trips.filter(t=>t.date>=today()))))},
-    async book(b,v){let t=S.trips.find(x=>x.id===b.tripId);if(!t&&v){t={...v,taken:[]};delete t.v;S.trips.push(t)}if(!t||t.cancelled||b.seats.some(n=>t.taken.includes(n)))throw new Error('taken');t.taken=[...t.taken,...b.seats];t.seatNames={...(t.seatNames||{})};b.seats.forEach(n=>t.seatNames[n]=first(b.name));const r={...b,id:id(),createdAt:Date.now()};S.bookings.push(r);emit();return cp(r)},
+    async book(b,v){let t=S.trips.find(x=>x.id===b.tripId);if(!t&&v){t={...v,taken:[]};delete t.v;S.trips.push(t)}if(!t||t.cancelled||b.seats.some(n=>t.taken.includes(n)))throw new Error('taken');t.taken=[...t.taken,...b.seats];t.seatNames={...(t.seatNames||{})};b.seats.forEach(n=>t.seatNames[n]=String(b.name).trim());const r={...b,id:id(),createdAt:Date.now()};S.bookings.push(r);emit();return cp(r)},
     watchMine(uid,cb){return sub(()=>cb(cp(S.bookings.filter(b=>b.uid===uid))))},
     watchBookings(cb,drv){return sub(()=>cb(cp(S.bookings.filter(b=>!drv||b.driverId===drv))))},
     async updateBooking(i,p){Object.assign(S.bookings.find(b=>b.id===i),p);emit()},
@@ -433,8 +434,8 @@ function FireAPI(){
     watchTrips(cb){return db.collection('trips').where('date','>=',today()).onSnapshot(s=>cb(list(s)),bad)},
     async book(b,v){const tr=db.doc('trips/'+b.tripId),br=db.collection('bookings').doc();
       await db.runTransaction(async tx=>{const s=await tx.get(tr);
-        if(!s.exists){if(!v)throw new Error('taken');const {v:_,...f}=v;const sn={};b.seats.forEach(n=>sn[n]=first(b.name));tx.set(tr,{schedId:f.schedId,dir:f.dir,date:f.date,time:f.time,price:f.price,driverId:f.driverId||'',taken:b.seats,seatNames:sn});tx.set(br,{...b,driverId:f.driverId||'',createdAt:FS.serverTimestamp()});return}
-        const d=s.data(),tk=d.taken||[];if(d.cancelled||b.seats.some(n=>tk.includes(n)))throw new Error('taken');const sn={...(d.seatNames||{})};b.seats.forEach(n=>sn[n]=first(b.name));tx.update(tr,{taken:[...tk,...b.seats],seatNames:sn});tx.set(br,{...b,driverId:d.driverId||'',createdAt:FS.serverTimestamp()})});
+        if(!s.exists){if(!v)throw new Error('taken');const {v:_,...f}=v;const sn={};b.seats.forEach(n=>sn[n]=String(b.name).trim());tx.set(tr,{schedId:f.schedId,dir:f.dir,date:f.date,time:f.time,price:f.price,driverId:f.driverId||'',taken:b.seats,seatNames:sn});tx.set(br,{...b,driverId:f.driverId||'',createdAt:FS.serverTimestamp()});return}
+        const d=s.data(),tk=d.taken||[];if(d.cancelled||b.seats.some(n=>tk.includes(n)))throw new Error('taken');const sn={...(d.seatNames||{})};b.seats.forEach(n=>sn[n]=String(b.name).trim());tx.update(tr,{taken:[...tk,...b.seats],seatNames:sn});tx.set(br,{...b,driverId:d.driverId||'',createdAt:FS.serverTimestamp()})});
       return {...b,id:br.id,createdAt:Date.now()}},
     watchMine(uid,cb){return db.collection('bookings').where('uid','==',uid).onSnapshot(s=>cb(list(s)),bad)},
     watchBookings(cb,drv){const q=drv?db.collection('bookings').where('driverId','==',drv):db.collection('bookings').orderBy('createdAt','desc').limit(300);return q.onSnapshot(s=>cb(list(s)),bad)},
@@ -815,18 +816,18 @@ function tripForm(staff){return `<form class="gl" id="tf"><h3>رحلة جديد�
   <div id="tRep" class="hide"><label>الأيام</label><div class="days">${WD.map((n,i)=>`<label><input type="checkbox" data-wd="${i}" checked> ${n}</label>`).join('')}</div></div>
   <button class="pri w" style="margin-top:14px">إضافة</button></form>`}
 function tripMgr(staff){const my=st.me.driverId,mine=t=>staff||t.driverId===my;
-  const sc=st.scheds.filter(mine).sort((a,b)=>a.time.localeCompare(b.time)),ts=sortT(allTrips().filter(mine));
+  const sc=st.scheds.filter(mine).sort((a,b)=>a.time.localeCompare(b.time)),ts=sortT(allTrips().filter(t=>mine(t)&&!t.hidden));
   return `${tripForm(staff)}
   <h2 style="margin-top:22px">الرحلات المثبتة</h2><div class="li">${sc.map(s=>{const d=drvOf(s.driverId);return `<div class="it"><div class="h"><div><b>${T12(s.time)}</b> <span class="mut">${DIR[s.dir]}</span><div class="mut">${esc(daysTxt(s.days))} · ${esc(s.price)} ج${staff?' · '+(d?esc(d.name):'من غير سواق'):''}</div></div>${s.active===false?'<span class="chip r">متوقفة</span>':'<span class="chip g">شغالة</span>'}</div>
     <div class="acts"><button class="ghost" data-sp="${esc(s.id)}">${s.active===false?'شغّلها تاني':'وقّفها مؤقتًا'}</button><button class="ghost" data-sx="${esc(s.id)}">حذف</button></div></div>`}).join('')||'<p class="mut">مفيش رحلات مثبتة. علّم على "ثبّت الرحلة" وانت بتضيف.</p>'}</div>
-  <h2 style="margin-top:22px">الرحلات الجاية</h2><div class="li">${ts.map(t=>{const k=(t.taken||[]).length,bs=st.all.filter(b=>b.tripId===t.id&&b.status==='active');return `<div class="it" ${t.cancelled||past(t)?'style="opacity:.6"':''}><div class="h"><div><b>${T12(t.time)} · ${dayName(t.date)}</b><div class="mut">${DIR[t.dir]} · ${esc(t.price)} ج</div></div><div>${past(t)&&!t.cancelled?'<span class="chip r">ميعادها عدّى</span> ':''}${t.schedId?'<span class="chip y">مثبتة</span> ':''}${t.cancelled?'<span class="chip r">ملغية</span>':`<span class="chip n">${k}/${capOf(t)}</span>`}</div></div>
+  <h2 style="margin-top:22px">الرحلات الجاية</h2><div class="li">${ts.map(t=>{const k=(t.taken||[]).length,bs=st.all.filter(b=>b.tripId===t.id&&b.status==='active');return `<div class="it" ${t.cancelled||past(t)?'style="opacity:.6"':''}><div class="h"><div><b>${T12(t.time)} · ${dayName(t.date)}</b><div class="mut">${DIR[t.dir]} · ${esc(t.price)} ج</div></div><div class="chips">${(t.cancelled||past(t))&&!k?`<button class="xbtn" data-x="${esc(t.id)}" aria-label="شيل الرحلة من القايمة">✕</button>`:''}${past(t)&&!t.cancelled?'<span class="chip r">ميعادها عدّى</span> ':''}${t.schedId?'<span class="chip y">مثبتة</span> ':''}${t.cancelled?'<span class="chip r">ملغية</span>':`<span class="chip n">${k}/${capOf(t)}</span>`}</div></div>
     <div class="bar"><i style="width:${k/capOf(t)*100}%"></i></div><div class="mut" data-lvt="${esc(t.id)}"></div>
     ${staff?`<label for="as_${esc(t.id)}">السواق</label><select id="as_${esc(t.id)}" data-as="${esc(t.id)}">${drvOpts(t.driverId)}</select>`:''}
     <div class="acts">${t.cancelled?`<button class="ghost" data-cn="${esc(t.id)}" data-on="1">رجّع الرحلة</button>`:liveBtn(t)+(k?'':`<button class="ghost" data-cn="${esc(t.id)}">إلغاء اليوم ده</button>`)}${!t.schedId&&!k?`<button class="ghost" data-dl="${esc(t.id)}">حذف</button>`:''}${staff&&can('bookings')&&k?`<button class="ghost" data-bk="${esc(t.id)}">الحجوزات</button>`:''}</div>
     ${bs.length&&(!staff||can('bookings'))?seatMapDrv(bs,t):''}</div>`}).join('')||'<p class="mut">مفيش رحلات جاية.</p>'}</div>`}
 function seatMapDrv(bs,t){const by={};bs.forEach(b=>(b.seats||[]).forEach(n=>by[n]=b));
   const s=n=>{const b=by[n];if(!b)return `<div class="ds"><i>${n}</i>فاضي</div>`;const c=b.boarded?'ok':b.arrived?'arr':'wait';
-    return `<button class="ds ${c}" data-bs="${esc(b.id)}" aria-label="كرسي ${n}: ${esc(b.name)}"><i>${n}</i><b>${esc(String(b.name).split(' ')[0])}</b><small class="ltr">${esc(b.phone)}</small></button>`};
+    return `<button class="ds ${c}" data-bs="${esc(b.id)}" aria-label="كرسي ${n}: ${esc(b.name)}"><i>${n}</i><b>${esc(b.name)}</b><small class="ltr">${esc(b.phone)}</small></button>`};
   let r;if(capOf(t)===4)r=`<div class="row f">${s(1)}<div></div><div class="drv">السواق</div></div><div class="row">${s(2)}${s(3)}${s(4)}</div>`;
   else{r=`<div class="row f">${s(1)}${s(2)}<div class="drv">السواق</div></div>`;for(let k=0;k<4;k++)r+=`<div class="row">${s(3+k*3)}${s(4+k*3)}${s(5+k*3)}</div>`}
   const nb=bs.filter(b=>b.boarded).length;
@@ -849,6 +850,9 @@ function bindTripMgr(staff){
       else{await api.addTrip({...f,date:$('tDt').value});toast('الرحلة اتضافت ✓')}$('tT').value=''}catch(x){toast(msg(x))}};
   document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=async()=>{const s=st.scheds.find(x=>x.id===b.dataset.sp);try{await api.saveSchedule({id:s.id,active:s.active===false})}catch(x){toast(msg(x))}});
   document.querySelectorAll('[data-sx]').forEach(b=>b.onclick=()=>open(`<h2>حذف الرحلة المثبتة؟</h2><p class="mut">مش هتتكرر تاني. الرحلات اللي اتحجز فيها قبل كده هتفضل زي ما هي.</p><button class="red w" id="yd">احذف</button>`,()=>$('yd').onclick=async()=>{try{await api.delSchedule(b.dataset.sx);close();toast('اتحذفت')}catch(x){toast(msg(x))}}));
+  document.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{const t=allTrips().find(x=>x.id===b.dataset.x);if(!t)return;b.disabled=true;
+    try{const live=t.schedId&&st.scheds.some(x=>x.id===t.schedId&&x.active!==false);
+      if(!t.v&&!live)await api.delTrip(t.id);else await api.ensureTrip(t,{cancelled:true,hidden:true});toast('اتشالت ✓')}catch(x){b.disabled=false;toast(msg(x))}});
   document.querySelectorAll('[data-cn]').forEach(b=>b.onclick=async()=>{const t=allTrips().find(x=>x.id===b.dataset.cn);try{await api.ensureTrip(t,{cancelled:!b.dataset.on});toast(b.dataset.on?'الرحلة رجعت ✓':'اتلغت رحلة اليوم ده')}catch(x){toast(msg(x))}});
   document.querySelectorAll('[data-dl]').forEach(b=>b.onclick=()=>open(`<h2>حذف الرحلة؟</h2><p class="mut">الحذف مينفعش يرجع.</p><button class="red w" id="yd">احذف</button>`,()=>$('yd').onclick=async()=>{try{await api.delTrip(b.dataset.dl);close();toast('اتحذفت')}catch(x){toast(msg(x))}}));
   document.querySelectorAll('[data-as]').forEach(s=>s.onchange=async()=>{const t=allTrips().find(x=>x.id===s.dataset.as);try{if(t.v)await api.ensureTrip(t);await api.setTripDriver(t.id,s.value);toast('اتعيّن السواق ✓')}catch(x){toast(msg(x))}});
