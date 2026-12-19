@@ -26,7 +26,7 @@
   <g clip-path="url(#sq)">
     <rect width="1024" height="1024" fill="url(#bg)"/>
     <circle cx="770" cy="250" r="330" fill="url(#sun)" opacity=".55"/>
-    <circle cx="770" cy="250" r="95" fill="#ffd38a" opacity=".9"/>
+    <circle cx="770" cy="250" r="130" fill="#ff9a4c" opacity=".25"/><circle cx="770" cy="250" r="95" fill="#ffc26e"/><circle cx="745" cy="225" r="60" fill="#ffd98f" opacity=".7"/>
     <g fill="#fff" opacity=".75">
       <circle cx="120" cy="120" r="3"/><circle cx="230" cy="70" r="2"/><circle cx="380" cy="140" r="2.5"/><circle cx="90" cy="300" r="2"/>
       <circle cx="520" cy="80" r="2"/><circle cx="300" cy="230" r="1.8"/><circle cx="950" cy="120" r="2"/><circle cx="170" cy="200" r="1.5"/>
@@ -67,7 +67,8 @@
     <!-- name -->
     <g font-family="Lalezar" text-anchor="middle">
       <text x="512" y="790" font-size="200" fill="none" stroke="#061419" stroke-width="34" stroke-linejoin="round">{NAME}</text>
-      <text x="512" y="790" font-size="200" fill="url(#gold)" stroke="#7a3b12" stroke-width="4">{NAME}</text>
+      <text x="512" y="800" font-size="200" fill="#000" opacity=".35">{NAME}</text>
+      <text x="512" y="790" font-size="200" fill="url(#gold)">{NAME}</text>
       <rect x="312" y="815" width="400" height="96" rx="48" fill="url(#rib)" stroke="#061419" stroke-width="8"/>
       <text x="512" y="888" font-size="82" fill="#fff8ea">{SUB}</text>
       <text x="512" y="975" font-size="46" fill="#f5cf7a" opacity=".95">{TAG}</text>
