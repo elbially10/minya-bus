@@ -1,0 +1,101 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function prof() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function ok() { return signed() && prof().status == 'approved'; }
+    function isSuper() { return ok() && prof().role == 'super'; }
+    // سوبر أدمن عنده كل الصلاحيات، والأدمن بس اللي السوبر أدمن علّم عليه
+    function can(p) { return isSuper() || (ok() && prof().role == 'admin' && prof().get('perms', {}).get(p, false) == true); }
+    function isDriver() { return ok() && prof().role == 'driver' && prof().get('driverId', '') != ''; }
+    function myDrv() { return prof().get('driverId', ''); }
+    function only(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+    function sched(id) { return get(/databases/$(database)/documents/schedules/$(id)).data; }
+    function dow(d) { let p = d.split('-'); return timestamp.date(int(p[0]), int(p[1]), int(p[2])).dayOfWeek() % 7; }
+
+    // الحسابات
+    match /users/{uid} {
+      allow read: if signed() && (request.auth.uid == uid || can('users'));
+      allow create: if signed() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name','phone','role','status','createdAt'])
+        && request.resource.data.role == 'passenger'
+        && request.resource.data.status == 'pending'
+        && request.resource.data.name is string && request.resource.data.name.size() > 1;
+      allow update: if (isSuper() && uid != request.auth.uid)
+        || (can('users') && resource.data.role == 'passenger' && only(['status']));
+      allow delete: if isSuper() && uid != request.auth.uid;
+    }
+
+    // السواقين والعربيات
+    match /drivers/{id} {
+      allow read: if ok();
+      allow write: if can('drivers');
+    }
+
+    // أماكن الركوب وأسعارها
+    match /points/{id} {
+      allow read: if ok();
+      allow write: if can('points');
+    }
+
+    // الرحلات المثبتة (بتتكرر لوحدها)
+    match /schedules/{id} {
+      allow read: if ok();
+      allow create: if can('trips') || (isDriver() && request.resource.data.driverId == myDrv());
+      allow update: if can('trips') || (isDriver() && resource.data.driverId == myDrv() && request.resource.data.driverId == myDrv());
+      allow delete: if can('trips') || (isDriver() && resource.data.driverId == myDrv());
+    }
+
+    // الرحلات
+    match /trips/{id} {
+      allow read: if ok();
+      allow create: if can('trips')
+        || (isDriver() && request.resource.data.driverId == myDrv() && request.resource.data.get('taken', []).size() == 0)
+        // أي راكب متفعّل يقدر "يفتح" يوم من رحلة مثبتة وهو بيحجز، بشرط تطابق الرحلة المثبتة بالظبط
+        || (ok() && request.resource.data.keys().hasOnly(['schedId','dir','date','time','price','driverId','taken'])
+            && id == request.resource.data.schedId + '_' + request.resource.data.date
+            && sched(request.resource.data.schedId).active == true
+            && request.resource.data.dir == sched(request.resource.data.schedId).dir
+            && request.resource.data.time == sched(request.resource.data.schedId).time
+            && request.resource.data.price == sched(request.resource.data.schedId).price
+            && request.resource.data.driverId == sched(request.resource.data.schedId).get('driverId', '')
+            && dow(request.resource.data.date) in sched(request.resource.data.schedId).days
+            && request.resource.data.taken.size() <= 14);
+      allow delete: if can('trips') || (isDriver() && resource.data.driverId == myDrv() && resource.data.get('taken', []).size() == 0);
+      allow update: if can('trips')
+        || (can('bookings') && only(['taken']))
+        || (isDriver() && resource.data.get('driverId', '') == myDrv() && only(['live','cancelled']))
+        || (ok() && only(['taken'])
+            && request.resource.data.taken.hasAll(resource.data.taken)
+            && request.resource.data.taken.size() <= 14);
+    }
+
+    // الحجوزات
+    match /bookings/{id} {
+      allow read: if can('bookings') || can('trips')
+        || (isDriver() && resource.data.driverId == myDrv())
+        || (ok() && resource.data.uid == request.auth.uid);
+      allow create: if ok()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'active'
+        && request.resource.data.payStatus in ['cash','pending']
+        && request.resource.data.driverId == getAfter(/databases/$(database)/documents/trips/$(request.resource.data.tripId)).data.get('driverId', '');
+      allow update: if can('bookings')
+        || (can('trips') && only(['driverId']))
+        || (isDriver() && resource.data.driverId == myDrv() && only(['boarded','payStatus'])
+            && (request.resource.data.payStatus == resource.data.payStatus
+                || (resource.data.payStatus == 'cash' && request.resource.data.payStatus == 'paid')))
+        || (ok() && resource.data.uid == request.auth.uid
+            && resource.data.payStatus in ['pending','rejected']
+            && only(['payRef','payStatus'])
+            && request.resource.data.payStatus == 'pending');
+      allow delete: if can('bookings');
+    }
+
+    // الإعدادات: "brand" (الاسم واللوجو) للكل يشوفها والسوبر أدمن بس يعدّلها، و"pay" بصلاحية بيانات الدفع
+    match /settings/{id} {
+      allow read: if id == 'brand' || ok();
+      allow write: if (id == 'brand' && isSuper()) || (id != 'brand' && can('settings'));
+    }
+  }
+}
