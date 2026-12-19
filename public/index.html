@@ -522,6 +522,8 @@ async function makeMap(el,opt={}){
   m.on('dragstart',()=>{fol=false;opt.onFollow?.(false)});
   if(opt.onPick)m.on('click',e=>{o.pick(e.latlng.lat,e.latlng.lng);opt.onPick(e.latlng.lat,e.latlng.lng)});
   setTimeout(()=>m.invalidateSize(),250);return o}
+/* معاينة شكل الخريطة: ?maptest */
+if(/[?&]maptest/.test(location.search))setTimeout(async()=>{const d=document.createElement('div');d.className='map';d.style.cssText='position:fixed;inset:0;height:auto;z-index:9999;margin:0;border-radius:0';document.body.appendChild(d);const lg=document.createElement('pre');lg.style.cssText='position:fixed;top:0;left:0;right:0;z-index:10000;color:#fff;font:12px monospace;white-space:pre-wrap;margin:0;pointer-events:none';document.body.appendChild(lg);const say=t=>lg.textContent+=t+'\n';addEventListener('error',e=>say('ERR '+e.message));addEventListener('unhandledrejection',e=>say('REJ '+(e.reason?.message||e.reason)));say('start');leaflet().then(()=>say('leaflet ok '+typeof L),e=>say('leaflet fail'));roadPath().then(P=>say('road '+P.length));let mp;try{mp=await makeMap(d,{});say('map ok');setTimeout(()=>lg.remove(),4000)}catch(e){say('MAPERR '+e.message);return}const P=pathFor('go');let i=0;mp.van(P[0][0],P[0][1]);setInterval(()=>{i=Math.min(P.length-1,i+3);mp.van(P[i][0],P[i][1])},2000)},400);
 function svgMap(el,opt){
   const cl=Math.cos(30.65*Math.PI/180),X=o=>(o-31)*1000*cl,Y=a=>(31.4-a)*1000,P=pathFor('go');
   let r=11;const R=()=>(r=(r*9301+49297)%233280)/233280;
@@ -1091,8 +1093,7 @@ applyBrand.svg=window._defLogo||$('logoBox').innerHTML;
 api.start(()=>api.watchBrand(b=>{applyBrand(b);if(['book','a_brand'].includes(st.view))soft()})).then(enter).catch(e=>{console.error(e);$('main').innerHTML='<p class="empty">مقدرناش نتصل بالسيرفر. اتأكد من الإنترنت وبيانات Firebase.</p>'});
 }
 
-/* معاينة شكل الخريطة: ?maptest */
-if(/[?&]maptest/.test(location.search))setTimeout(async()=>{const d=document.createElement('div');d.className='map';d.style.cssText='position:fixed;inset:0;height:auto;z-index:9999;margin:0;border-radius:0';document.body.appendChild(d);const lg=document.createElement('pre');lg.style.cssText='position:fixed;top:0;left:0;right:0;z-index:10000;color:#fff;font:12px monospace;white-space:pre-wrap;margin:0;pointer-events:none';document.body.appendChild(lg);const say=t=>lg.textContent+=t+'\n';addEventListener('error',e=>say('ERR '+e.message));addEventListener('unhandledrejection',e=>say('REJ '+(e.reason?.message||e.reason)));say('start');leaflet().then(()=>say('leaflet ok '+typeof L),e=>say('leaflet fail'));roadPath().then(P=>say('road '+P.length));let mp;try{mp=await makeMap(d,{});say('map ok');setTimeout(()=>lg.remove(),4000)}catch(e){say('MAPERR '+e.message);return}const P=pathFor('go');let i=0;mp.van(P[0][0],P[0][1]);setInterval(()=>{i=Math.min(P.length-1,i+3);mp.van(P[i][0],P[i][1])},2000)},400);
+
 </script>
 </body>
 </html>
