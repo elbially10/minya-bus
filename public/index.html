@@ -1092,7 +1092,7 @@ api.start(()=>api.watchBrand(b=>{applyBrand(b);if(['book','a_brand'].includes(st
 }
 
 /* معاينة شكل الخريطة: ?maptest */
-if(/[?&]maptest/.test(location.search))setTimeout(async()=>{const d=document.createElement('div');d.className='map';d.style.cssText='position:fixed;inset:0;height:auto;z-index:9999;margin:0;border-radius:0';document.body.appendChild(d);const mp=await makeMap(d,{});const P=pathFor('go');let i=0;mp.van(P[0][0],P[0][1]);setInterval(()=>{i=Math.min(P.length-1,i+3);mp.van(P[i][0],P[i][1])},2000)},400);
+if(/[?&]maptest/.test(location.search))setTimeout(async()=>{const d=document.createElement('div');d.className='map';d.style.cssText='position:fixed;inset:0;height:auto;z-index:9999;margin:0;border-radius:0';document.body.appendChild(d);const lg=document.createElement('pre');lg.style.cssText='position:fixed;top:0;left:0;right:0;z-index:10000;color:#fff;font:12px monospace;white-space:pre-wrap;margin:0;pointer-events:none';document.body.appendChild(lg);const say=t=>lg.textContent+=t+'\n';addEventListener('error',e=>say('ERR '+e.message));addEventListener('unhandledrejection',e=>say('REJ '+(e.reason?.message||e.reason)));say('start');leaflet().then(()=>say('leaflet ok '+typeof L),e=>say('leaflet fail'));roadPath().then(P=>say('road '+P.length));let mp;try{mp=await makeMap(d,{});say('map ok');setTimeout(()=>lg.remove(),4000)}catch(e){say('MAPERR '+e.message);return}const P=pathFor('go');let i=0;mp.van(P[0][0],P[0][1]);setInterval(()=>{i=Math.min(P.length-1,i+3);mp.van(P[i][0],P[i][1])},2000)},400);
 </script>
 </body>
 </html>
