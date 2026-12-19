@@ -429,12 +429,15 @@ function DemoAPI(){
 /* ========= النسخة الحقيقية (Firebase) ========= */
 function FireAPI(){
   let auth,db,FS;const em=p=>p.replace(/\D/g,'')+'@minyabus.app';
+  const TO=(p,t)=>Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(Object.assign(new Error('timeout'),{code:'unavailable'})),t))]);
+  const meK='mb-me',saveMe=p=>{try{p?localStorage.setItem(meK,JSON.stringify(p,(k,v)=>k==='createdAt'?undefined:v)):localStorage.removeItem(meK)}catch(e){}return p},
+    cachedMe=uid=>{try{const c=JSON.parse(localStorage.getItem(meK));return c&&c.uid===uid?c:null}catch(e){return null}};
   const prof=async u=>{const r=db.doc('users/'+u.uid),w=t=>new Promise(k=>setTimeout(k,t));let d=null,er=null;
-    for(let i=0;i<4;i++){try{d=await r.get({source:'server'});if(d.exists)return {uid:u.uid,...d.data()}}catch(e){er=e}
+    for(let i=0;i<4;i++){try{d=await TO(r.get({source:'server'}),5000+i*2000);if(d.exists)return saveMe({uid:u.uid,...d.data()})}catch(e){er=e;try{const c=await TO(r.get({source:'cache'}),1500);if(c.exists&&i>0)return {uid:u.uid,...c.data()}}catch(x){}}
       try{await u.getIdToken(true)}catch(e){}await w(900+i*600)}
     /* آخر محاولة: نستنى البيانات توصل لوحدها */
     d=await new Promise(k=>{let un=()=>{};const t=setTimeout(()=>{un();k(null)},5000);un=r.onSnapshot(s=>{if(s.exists){clearTimeout(t);un();k(s)}},()=>{})});
-    if(d&&d.exists)return {uid:u.uid,...d.data()};
+    if(d&&d.exists)return saveMe({uid:u.uid,...d.data()});
     if(er)throw Object.assign(new Error('net '+(er.code||'')),{code:er.code||'unavailable'});return null};
   const list=s=>s.docs.map(d=>({id:d.id,...d.data()}));
   const bad=e=>{console.error(e);toast(msg(e))};
@@ -446,12 +449,14 @@ function FireAPI(){
       onInit&&onInit();
       const u=await new Promise(r=>{const off=auth.onAuthStateChanged(x=>{off();r(x)})});
       auth.onAuthStateChanged(x=>{const a=x?.uid||null,b=st.me?.uid||null;if(st.authBusy)return;if(a!==b&&(b||a))setTimeout(()=>{if((auth.currentUser?.uid||null)!==(st.me?.uid||null)&&!st.authBusy)location.reload()},800)});
-      return u?prof(u):null},
+      if(!u){saveMe(null);return null}
+      const c=cachedMe(u.uid);if(c){prof(u).catch(()=>{});return c}  /* يفتح على طول بآخر بيانات محفوظة، والتحديث بييجي لوحده */
+      return prof(u)},
     async login(phone,pass){const c=await auth.signInWithEmailAndPassword(em(phone),pass);return prof(c.user)},
     async register(name,phone,pass){const c=await auth.createUserWithEmailAndPassword(em(phone),pass);const p={name,phone,role:'passenger',status:'pending',createdAt:FS.serverTimestamp()};await db.doc('users/'+c.user.uid).set(p);return {uid:c.user.uid,...p}},
     async refresh(){return auth.currentUser?prof(auth.currentUser):null},
-    watchMe(uid,cb){return db.doc('users/'+uid).onSnapshot(s=>cb(s.exists?{uid,...s.data()}:null),bad)},
-    logout(){return auth.signOut()},
+    watchMe(uid,cb){return db.doc('users/'+uid).onSnapshot(s=>{if(s.metadata.fromCache&&!s.exists)return;const p=s.exists?{uid,...s.data()}:null;if(p&&!s.metadata.fromCache)saveMe(p);cb(p)},bad)},
+    logout(){saveMe(null);return auth.signOut()},
     watchTrips(cb){return db.collection('trips').where('date','>=',today()).onSnapshot(s=>cb(list(s)),bad)},
     async book(b,v){const tr=db.doc('trips/'+b.tripId),br=db.collection('bookings').doc();
       await db.runTransaction(async tx=>{const s=await tx.get(tr);
@@ -1169,7 +1174,8 @@ if('serviceWorker' in navigator&&location.protocol==='https:'&&!DEMO)try{navigat
 
 addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 applyBrand.svg=DEMO?(window._defLogo||$('logoBox').innerHTML):'<img src="/icons/logo-1024.png?v=3" alt="">';if(!DEMO&&!st.brand?.logo)$('logoBox').innerHTML=applyBrand.svg;
-api.start(()=>api.watchBrand(b=>{applyBrand(b);if(b?.vapidPub&&st.me)setTimeout(pushSub,500);if(['book','a_brand'].includes(st.view))soft()})).then(enter).catch(e=>{console.error(e);$('main').innerHTML='<p class="empty">مقدرناش نتصل بالسيرفر. اتأكد من الإنترنت وبيانات Firebase.</p>'});
+const bootT=setTimeout(()=>{if(!st.view)$('main').innerHTML='<div class="gl" style="padding:22px;text-align:center"><p>النت بطيء شوية… لسه بنحمّل.</p><button class="pri w" onclick="location.reload()">حاول تاني</button></div>'},12000);
+api.start(()=>api.watchBrand(b=>{applyBrand(b);if(b?.vapidPub&&st.me)setTimeout(pushSub,500);if(['book','a_brand'].includes(st.view))soft()})).then(m=>{clearTimeout(bootT);return enter(m)}).catch(e=>{clearTimeout(bootT);console.error(e);$('main').innerHTML='<p class="empty">مقدرناش نتصل بالسيرفر. اتأكد من الإنترنت وبيانات Firebase.</p>'});
 }
 
 

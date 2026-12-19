@@ -1,12 +1,17 @@
 // Service worker: الصفحة بتتجاب من السيرفر الأول (علشان التعديلات تظهر على طول)،
 // ولو مفيش نت بيفتح آخر نسخة محفوظة.
-const C='mb-v4';
+const C='mb-v5';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/img/am3-192.png'])).catch(()=>{}));self.skipWaiting()});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!=='mb-lib').map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);
-  if(r.method!=='GET'||u.origin!==location.origin)return;
+  if(r.method!=='GET')return;
+  // مكتبات ثابتة من بره (Firebase والخريطة والخطوط): من الموبايل على طول بدل ما تتحمّل كل مرة
+  if(u.origin!==location.origin){if(/^(www\.gstatic\.com|cdnjs\.cloudflare\.com|fonts\.gstatic\.com|fonts\.googleapis\.com)$/.test(u.hostname)&&!u.pathname.includes('/recaptcha'))
+      e.respondWith(caches.open('mb-lib').then(c=>c.match(r).then(m=>m||fetch(r).then(res=>{if(res.ok||res.type==='opaque')c.put(r,res.clone());return res}))));return}
   if(r.mode==='navigate'||u.pathname==='/'||u.pathname.endsWith('.html')){
-    e.respondWith(fetch(r).then(res=>{const cp=res.clone();caches.open(C).then(c=>c.put('/',cp));return res}).catch(()=>caches.match('/')));return}
+    // لو النت بطيء (أكتر من 4 ثواني) نفتح النسخة المحفوظة على طول، والجديدة بتتحفظ للمرة الجاية
+    const net=fetch(r).then(res=>{if(res.ok){const cp=res.clone();caches.open(C).then(c=>c.put('/',cp))}return res});
+    e.respondWith(caches.match('/').then(old=>!old?net:Promise.race([net.catch(()=>old),new Promise(k=>setTimeout(()=>k(old),4000))])));return}
   e.respondWith(caches.match(r).then(m=>m||fetch(r).then(res=>{const cp=res.clone();caches.open(C).then(c=>c.put(r,cp));return res})))});
 
 // الإشعارات: بتظهر حتى لو الموقع مقفول
