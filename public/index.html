@@ -94,6 +94,7 @@ label{display:block;font-size:14px;color:var(--mut);margin:12px 0 5px;font-weigh
 .heroT{position:absolute;z-index:3;inset:84px 16px auto;text-align:center;text-shadow:0 3px 18px rgba(0,0,0,.45);transition:opacity .3s}
 .heroT h1{font-size:clamp(28px,7vw,44px)}.heroT p{margin:6px 0 0;opacity:.9}
 .scene.sm .heroT{opacity:0;pointer-events:none}
+.pwb{position:relative}.pwb input{padding-left:52px}.pwb button{position:absolute;left:6px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:20px;padding:8px;cursor:pointer;opacity:.75}
 .demo{max-width:680px;margin:10px auto 0;padding:0 16px;font-size:12px;color:var(--mut)}
 </style>
 <header class="scene" id="scene">
@@ -321,6 +322,7 @@ async function H(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEnc
 function toast(t){const e=$('toast');e.textContent=t;e.classList.remove('hide');e.style.animation='none';e.offsetWidth;e.style.animation='';clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hide'),2600)}
 function msg(e){const c=String(e?.code||e?.message||e);
   if(/invalid-credential|wrong-password|user-not-found|bad/.test(c))return 'رقم الموبايل أو الباسورد غلط';
+  if(/too-many/.test(c))return 'محاولات كتير غلط، استنى كام دقيقة وجرب تاني';
   if(/email-already|exists/.test(c))return 'الرقم ده متسجل قبل كده، جرب تسجيل الدخول';
   if(/weak-password/.test(c))return 'الباسورد لازم 6 حروف أو أرقام على الأقل';
   if(/taken/.test(c))return 'في كرسي اتحجز لسه، اختار كرسي تاني';
@@ -609,16 +611,16 @@ const V={},AFTER={};
 V.auth=()=>`<div class="auth"><div class="seg" style="margin-bottom:12px"><button data-at="login" aria-pressed="${st.authTab==='login'}">تسجيل دخول</button><button data-at="reg" aria-pressed="${st.authTab==='reg'}">حساب جديد</button></div>
   <form id="af" class="gl">${st.authTab==='reg'?'<label for="aN">الاسم بالكامل</label><input id="aN" autocomplete="name" required>':''}
   <label for="aPh">رقم الموبايل</label><input id="aPh" class="ltr" inputmode="tel" autocomplete="tel" placeholder="01xxxxxxxxx" required>
-  <label for="aPw">الباسورد</label><input id="aPw" type="password" autocomplete="${st.authTab==='reg'?'new-password':'current-password'}" required minlength="6">
+  <label for="aPw">الباسورد</label><div class="pwb"><input id="aPw" class="ltr" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="${st.authTab==='reg'?'new-password':'current-password'}" required minlength="6"><button type="button" id="pwEye" aria-label="اظهر الباسورد">👁</button></div>
   <button class="pri w" style="margin-top:18px">${st.authTab==='reg'?'اعمل الحساب':'دخول'}</button><div class="err" id="aE"></div>
   ${st.authTab==='reg'?'<p class="mut" style="margin:0">بعد التسجيل الأدمن بيوافق على حسابك مرة واحدة، وبعد كده تدخل عادي.</p>':''}</form>
   <div class="kp" style="margin-top:16px"><div style="--c:var(--nile)"><b>${SEATS}</b><span>كرسي في كل عربية</span></div><div style="--c:var(--sand)"><b>3</b><span>طرق دفع</span></div><div><b>Live</b><span>لوكيشن العربية</span></div></div></div>`;
-AFTER.auth=()=>{
+AFTER.auth=()=>{const eye=$('pwEye');if(eye)eye.onclick=()=>{const i=$('aPw');i.type=i.type==='password'?'text':'password';eye.textContent=i.type==='password'?'👁':'🙈'};
   document.querySelectorAll('[data-at]').forEach(b=>b.onclick=()=>{st.authTab=b.dataset.at;lastView='';render()});
-  $('af').onsubmit=async e=>{e.preventDefault();const ph=$('aPh').value.replace(/\s/g,''),pw=$('aPw').value;$('aE').textContent='';
+  $('af').onsubmit=async e=>{e.preventDefault();const lat=v=>v.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)),ph=lat($('aPh').value).replace(/\D/g,''),raw=$('aPw').value,pw=lat(raw).trim();$('aE').textContent='';
     if(!/^01[0125]\d{8}$/.test(ph))return $('aE').textContent='الرقم لازم يكون 11 رقم ويبدأ بـ 010 أو 011 أو 012 أو 015';
     const btn=e.submitter;if(btn)btn.disabled=true;
-    try{const me=st.authTab==='reg'?await api.register($('aN').value.trim(),ph,pw):await api.login(ph,pw);
+    try{const me=st.authTab==='reg'?await api.register($('aN').value.trim(),ph,pw):await (async()=>{const vs=[...new Set([raw,pw,pw.charAt(0).toLowerCase()+pw.slice(1)])];let er;for(const v of vs){try{return await api.login(ph,v)}catch(x){er=x;if(!/invalid-credential|wrong-password|bad/.test(String(x?.code||x?.message)))throw x}}throw er})();
       if(!me)throw new Error('bad');enter(me)}catch(x){$('aE').textContent=msg(x);if(btn)btn.disabled=false}}};
 
 V.pending=()=>{const r=st.me.status==='rejected';return `<div class="auth gl" style="text-align:center;padding:30px 20px">
