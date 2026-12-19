@@ -489,7 +489,7 @@ const brg=(a,b,c,d)=>{const t=x=>x*Math.PI/180,y=Math.sin(t(d-b))*Math.cos(t(c))
 function densify(pts){const o=[];for(let i=0;i<pts.length-1;i++){const [a,b]=pts[i],[c,d]=pts[i+1],n=Math.max(4,Math.round(hav(a,b,c,d)/1.2));for(let k=0;k<n;k++){const f=k/n,w=Math.sin(f*Math.PI*3)*.012*(i%2?1:-1);o.push([a+(c-a)*f+w*(d-b)*3,b+(d-b)*f-w*(c-a)*.6])}}o.push(pts[pts.length-1]);return o}
 let roadP=null,roadQ=null;
 function roadPath(){return roadQ||=(async()=>{let P=densify(ROUTE.map(r=>[r[0],r[1]]));
-  if(!DEMO)try{const q=ROUTE.map(r=>r[1]+','+r[0]).join(';'),j=await(await fetch('https://router.project-osrm.org/route/v1/driving/'+q+'?overview=full&geometries=geojson')).json();if(j.routes?.[0])P=j.routes[0].geometry.coordinates.map(([o,a])=>[a,o])}catch(e){}
+  if(!DEMO){let c=null;try{c=JSON.parse(localStorage.getItem('mb-road')||'null')}catch(e){}if(c?.length>50)P=c;else try{const q=ROUTE.map(r=>r[1]+','+r[0]).join(';'),ac=new AbortController(),tm=setTimeout(()=>ac.abort(),5000),j=await(await fetch('https://router.project-osrm.org/route/v1/driving/'+q+'?overview=full&geometries=geojson',{signal:ac.signal})).json();clearTimeout(tm);if(j.routes?.[0]){P=j.routes[0].geometry.coordinates.map(([o,a])=>[+a.toFixed(5),+o.toFixed(5)]);try{localStorage.setItem('mb-road',JSON.stringify(P))}catch(e){}}}catch(e){}}
   return roadP=P})()}
 const pathFor=dir=>{const P=roadP||densify(ROUTE.map(r=>[r[0],r[1]]));return dir==='back'?[...P].reverse():P};
 function nearIdx(P,lat,lng){let b=0,bd=1e9;for(let i=0;i<P.length;i++){const d=(P[i][0]-lat)**2+(P[i][1]-lng)**2;if(d<bd){bd=d;b=i}}return b}
