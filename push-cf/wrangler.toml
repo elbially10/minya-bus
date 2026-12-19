@@ -1,4 +1,4 @@
-name = "minya-push"
+name = "minya-bus"
 main = "worker.js"
 compatibility_date = "2025-06-01"
 workers_dev = true
