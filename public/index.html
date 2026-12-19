@@ -194,7 +194,15 @@ nav em{position:absolute;top:5px;inset-inline-end:20%;background:var(--red);colo
 .sheet .x{float:left;position:relative;z-index:3;min-height:40px;width:40px;padding:0;border-radius:50%}
 .toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:var(--ink);color:#0b1d21;padding:11px 20px;border-radius:16px;z-index:60;font-weight:700;max-width:90vw;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:rise .3s both}
 .map{height:280px;border-radius:22px;overflow:hidden;border:1px solid var(--line);background:#0b2228;margin-top:10px;position:relative}
-.map svg{width:100%;height:100%;display:block;cursor:grab}
+.map>svg{width:100%;height:100%;display:block;cursor:grab}
+.map.leaflet-container{background:#e9eef0;font-family:'IBM Plex Sans Arabic',sans-serif}
+.map .leaflet-control-attribution{font-size:9px;background:rgba(255,255,255,.7);padding:0 6px;border-radius:6px 0 0 0;color:#555}.map .leaflet-control-attribution a{color:#555}
+.map .leaflet-control-zoom{border:0!important;box-shadow:0 2px 10px rgba(0,0,0,.25)!important;border-radius:12px!important;overflow:hidden}
+.map .leaflet-control-zoom a{width:38px!important;height:38px!important;line-height:38px!important;font-size:20px!important;color:#111!important;background:#fff!important}
+.carmk{transition:none}.carmk .halo{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(17,17,17,.12);animation:halo 2s ease-out infinite}
+.carmk .car{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;transition:transform .9s linear;filter:drop-shadow(0 3px 5px rgba(0,0,0,.35))}
+@keyframes halo{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.4);opacity:0}}
+.mk span{padding:2px 8px;border-radius:8px;font-size:12px!important;background:#fff!important;color:#202124!important;box-shadow:0 1px 4px rgba(0,0,0,.25)!important;text-shadow:none!important}
 .map.big{height:min(64vh,540px);border-radius:24px}
 .mapw{position:relative;margin-top:10px}.mapw .map{margin-top:0}
 .mctl{position:absolute;top:10px;left:10px;display:flex;flex-direction:column;gap:6px;z-index:500}
@@ -318,7 +326,7 @@ const waIc='<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" 
 const arN=s=>String(s??'').replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const code6=()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<6;i++)s+=a[Math.floor(Math.random()*a.length)];return s};
 const loadJS=src=>new Promise((r,j)=>{const s=document.createElement('script');s.src=src;s.onload=r;s.onerror=j;document.head.appendChild(s)});
-const loadCSS=href=>{const l=document.createElement('link');l.rel='stylesheet';l.href=href;document.head.appendChild(l)};
+const loadCSS=href=>new Promise(r=>{const l=document.createElement('link');l.rel='stylesheet';l.href=href;l.onload=l.onerror=r;document.head.appendChild(l)});
 async function H(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('mb2:'+s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return 'p'+s.length+s}}
 function toast(t){const e=$('toast');e.textContent=t;e.classList.remove('hide');e.style.animation='none';e.offsetWidth;e.style.animation='';clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hide'),2600)}
 function msg(e){const c=String(e?.code||e?.message||e);
@@ -486,21 +494,29 @@ function roadPath(){return roadQ||=(async()=>{let P=densify(ROUTE.map(r=>[r[0],r
 const pathFor=dir=>{const P=roadP||densify(ROUTE.map(r=>[r[0],r[1]]));return dir==='back'?[...P].reverse():P};
 function nearIdx(P,lat,lng){let b=0,bd=1e9;for(let i=0;i<P.length;i++){const d=(P[i][0]-lat)**2+(P[i][1]-lng)**2;if(d<bd){bd=d;b=i}}return b}
 function along(P,i,j){let s=0;for(let k=i;k<j;k++)s+=hav(P[k][0],P[k][1],P[k+1][0],P[k+1][1]);return s}
+const carSVG='<svg viewBox="-23 -23 46 46" width="46" height="46"><rect x="-9" y="-17" width="18" height="34" rx="7" fill="#fff"/><rect x="-7.5" y="-15.5" width="15" height="31" rx="6" fill="#ff7a45"/><path d="M-6-9h12l-1.5 5h-9z" fill="#13323a"/><path d="M-5.5 7h11l1 5h-13z" fill="#13323a" opacity=".85"/><rect x="-5.5" y="-3" width="11" height="8" rx="2" fill="#ffd2bd"/><rect x="-7" y="-16" width="3" height="2" rx="1" fill="#fff7c2"/><rect x="4" y="-16" width="3" height="2" rx="1" fill="#fff7c2"/></svg>';
 const vanSVG='<svg viewBox="-20 -20 40 40" width="40" height="40"><circle r="17" fill="#1a73e8" opacity=".18"/><g class="hd"><path d="M0-15 9 9 0 4-9 9Z" fill="#1a73e8" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></g></svg>';
 let leafletP=null;
-function leaflet(){return leafletP||=(loadCSS('https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'),loadJS('https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'))}
+function leaflet(){return leafletP||=Promise.all([loadCSS('https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'),loadJS('https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js')])}
 async function makeMap(el,opt={}){
   if(DEMO){await roadPath();return svgMap(el,opt)}
   await leaflet();const P=await roadPath();
   const m=L.map(el,{zoomControl:false}).setView([30.65,31.5],9);L.control.zoom({position:'bottomleft'}).addTo(m);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'}).addTo(m);
-  L.polyline(P,{color:'#fff',weight:11,opacity:.9}).addTo(m);const line=L.polyline(P,{color:'#1a73e8',weight:6}).addTo(m);
+  m.attributionControl.setPrefix(false);L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'}).addTo(m);
+  L.polyline(P,{color:'#fff',weight:10,opacity:1,lineCap:'round',lineJoin:'round'}).addTo(m);const line=L.polyline(P,{color:'#111',weight:5,lineCap:'round',lineJoin:'round'}).addTo(m);
   m.fitBounds(line.getBounds(),{padding:[30,30]});
   ROUTE.forEach((r,i)=>L.marker([r[0],r[1]],{interactive:false,icon:L.divIcon({className:'',html:`<div class="mk${i===0||i===ROUTE.length-1?' end':''}"><i></i><span>${r[2]}</span></div>`,iconSize:[0,0]})}).addTo(m));
   let van=null,pk=null,tr=null,fol=true,last=null;
-  const o={van(lat,lng,hd=0){last=[lat,lng];if(!van)van=L.marker(last,{interactive:false,zIndexOffset:900,icon:L.divIcon({className:'',html:`<div class="vmk">${vanSVG}</div>`,iconSize:[40,40],iconAnchor:[20,20]})}).addTo(m);else van.setLatLng(last);
-      const g=van.getElement()?.querySelector('.hd');if(g)g.setAttribute('transform',`rotate(${hd||0})`);if(fol)m.setView(last,Math.max(m.getZoom(),13),{animate:true})},
-    trail(pts){const ll=(pts||[]).map(p=>[p.a,p.o]);tr?tr.setLatLngs(ll):tr=L.polyline(ll,{color:'#9aa0a6',weight:6,opacity:.9}).addTo(m)},
+  let anim=0,cur=null,rot=0;
+  const brg=(a,b)=>{const r=Math.PI/180,y=Math.sin((b[1]-a[1])*r)*Math.cos(b[0]*r),x=Math.cos(a[0]*r)*Math.sin(b[0]*r)-Math.sin(a[0]*r)*Math.cos(b[0]*r)*Math.cos((b[1]-a[1])*r);return (Math.atan2(y,x)/r+360)%360};
+  const setRot=h=>{let d=((h-rot+540)%360)-180;rot+=d;const c=van?.getElement()?.querySelector('.car');if(c)c.style.transform=`rotate(${rot}deg)`};
+  const o={van(lat,lng,hd){const to=[lat,lng];
+      if(!van){van=L.marker(to,{interactive:false,zIndexOffset:900,icon:L.divIcon({className:'carmk',html:`<div class="halo"></div><div class="car">${carSVG}</div>`,iconSize:[0,0]})}).addTo(m);cur=to;last=to;setRot(hd||0);if(fol)m.setView(to,Math.max(m.getZoom(),14));return}
+      const from=cur||to,dist=hav(from[0],from[1],to[0],to[1]);if(dist>0.003)setRot(hd!=null&&hd!==0?hd:brg(from,to));last=to;
+      cancelAnimationFrame(anim);if(dist>5){cur=to;van.setLatLng(to);if(fol)m.setView(to,Math.max(m.getZoom(),14));return}
+      const t0=performance.now(),D=1800;const step=n=>{const k=Math.min(1,(n-t0)/D),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;cur=[from[0]+(to[0]-from[0])*e,from[1]+(to[1]-from[1])*e];van.setLatLng(cur);if(fol)m.panTo(cur,{animate:false});if(k<1)anim=requestAnimationFrame(step)};
+      if(fol&&m.getZoom()<14)m.setView(from,15);anim=requestAnimationFrame(step)},
+    trail(pts){const ll=(pts||[]).map(p=>[p.a,p.o]);tr?tr.setLatLngs(ll):tr=L.polyline(ll,{color:'#9aa0a6',weight:5,opacity:.85,lineCap:'round'}).addTo(m)},
     pick(lat,lng){pk?pk.setLatLng([lat,lng]):pk=L.marker([lat,lng],{icon:L.divIcon({className:'',html:'<div class="pin pk"></div>',iconSize:[22,22],iconAnchor:[11,11]})}).addTo(m)},
     focus(lat,lng,z=14){m.setView([lat,lng],z)},follow(v){fol=v;if(v&&last)m.setView(last,Math.max(m.getZoom(),13))},fit(){fol=false;m.fitBounds(line.getBounds(),{padding:[30,30]})}};
   m.on('dragstart',()=>{fol=false;opt.onFollow?.(false)});
@@ -679,20 +695,20 @@ function close(){$('ov').classList.add('hide');$('sheet').innerHTML=''}
 $('ov').onclick=e=>{if(e.target===$('ov'))close()};
 function checkout(){
   const t=allTrips().find(x=>x.id===st.cur);if(!t)return;st.pick=null;const s=st.set,pts=ptsFor(t.dir);
-  if(!pts.find(p=>p.id===st.ptSel))st.ptSel=pts[0]?.id||'';
-  const pt=()=>pts.find(p=>p.id===st.ptSel),each=()=>pt()?+pt().price:+t.price,tot=()=>st.whole?(pt()?carP(pt(),t):+t.price*capOf(t)):st.sel.length*each();
-  const draw=()=>{const ep=st.pay!=='cash',val=st.pay==='instapay'?s.instapay:s.wallet;
+  if(!pts.find(p=>p.id===st.ptSel))st.ptSel='';
+  const pt=()=>pts.find(p=>p.id===st.ptSel),each=()=>pt()?+pt().price:+t.price,need=()=>pts.length&&!pt(),tot=()=>need()?0:st.whole?(pt()?carP(pt(),t):+t.price*capOf(t)):st.sel.length*each();
+  const draw=()=>{const ep=st.pay!=='cash'&&!need(),val=st.pay==='instapay'?s.instapay:s.wallet;
     $('payBox').innerHTML=Object.entries(PAY).map(([k,n])=>`<button class="pay" data-p="${k}" aria-pressed="${st.pay===k}"><i>${k==='cash'?'كاش':k==='instapay'?'IPN':'محفظة'}</i><span>${n}<small>${k==='cash'?'تدفع للسواق وانت راكب':'حوّل وابعت رقم العملية، والأدمن يأكد'}</small></span></button>`).join('')
       +(ep?`<div class="payto"><div><span>حوّل <b style="color:var(--sand)">${tot()} ج</b> على:</span></div>
         <div><span class="ltr" style="font-weight:700">${esc(val||'—')}</span><button class="ghost" data-cp="${esc(val||'')}">نسخ</button></div>
         ${s.holder?`<div class="mut">باسم: ${esc(s.holder)}</div>`:''}
         <label for="ref">رقم العملية (من رسالة التحويل)</label><input id="ref" class="ltr" inputmode="numeric" required></div>`:'');
-    $('cf').textContent=`احجز · ${tot()} ج`;
+    $('cf').textContent=need()?'اختار هتركب منين الأول':`احجز · ${tot()} ج`;$('cf').disabled=!!need();
     document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const r=$('ref')?.value;st.pay=b.dataset.p;draw();if(r&&$('ref'))$('ref').value=r});
     document.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>{navigator.clipboard?.writeText(b.dataset.cp).then(()=>toast('اتنسخ ✓'),()=>toast(b.dataset.cp))})};
   open(`<h2>تأكيد الحجز</h2><p class="mut">${DIR[t.dir]} · ${dayName(t.date)} · الساعة ${T12(t.time)}<br>${st.whole?'🚐 العربية كلها ('+st.sel.length+' كرسي)':'كراسي '+st.sel.join('، ')}</p>
     <label for="ptS" style="font-size:16px;color:var(--ink);font-weight:700;margin-top:16px">هتركب منين؟</label>
-    <select id="ptS">${pts.length?pts.map(p=>`<option value="${esc(p.id)}" ${p.id===st.ptSel?'selected':''}>${esc(p.name)} — ${st.whole?carP(p,t)+' ج العربية كلها':esc(p.price)+' ج للكرسي'}</option>`).join(''):`<option value="">من أول الخط — ${st.whole?+t.price*capOf(t)+' ج العربية كلها':esc(t.price)+' ج للكرسي'}</option>`}</select>
+    <select id="ptS">${pts.length?`<option value="" disabled ${st.ptSel?'':'selected'}>— اختار مكان الركوب —</option>`+pts.map(p=>`<option value="${esc(p.id)}" ${p.id===st.ptSel?'selected':''}>${esc(p.name)} — ${st.whole?carP(p,t)+' ج العربية كلها':esc(p.price)+' ج للكرسي'}</option>`).join(''):`<option value="">من أول الخط — ${st.whole?+t.price*capOf(t)+' ج العربية كلها':esc(t.price)+' ج للكرسي'}</option>`}</select>
     <details style="margin-top:12px"><summary class="mut" style="cursor:pointer;padding:8px 0">حدد مكانك بالظبط (اختياري)</summary>
       <p class="mut" style="margin:4px 0 0">دوس على الخريطة على مكانك، أو حط لينك لوكيشن جوجل ماب.</p>
       <div class="map" id="pmap"></div>
@@ -704,7 +720,7 @@ function checkout(){
     $('ptS').onchange=e=>{st.ptSel=e.target.value;const r=$('ref')?.value;draw();if(r&&$('ref'))$('ref').value=r};
     let mp=null;const det=document.querySelector('.sheet details');det.ontoggle=async()=>{if(det.open&&!mp)mp=await makeMap($('pmap'),{onPick:(lat,lng)=>{st.pick={lat,lng}}})};
     const ml=$('myLoc');if(ml)ml.onclick=()=>navigator.geolocation?.getCurrentPosition(p=>{st.pick={lat:p.coords.latitude,lng:p.coords.longitude};mp?.pick(st.pick.lat,st.pick.lng);mp?.focus(st.pick.lat,st.pick.lng)},()=>toast('مقدرناش نعرف موقعك، فعّل اللوكيشن'));
-    $('cf').onclick=async()=>{const ref=$('ref')?.value.trim()||'';$('cE').textContent='';
+    $('cf').onclick=async()=>{const ref=$('ref')?.value.trim()||'';$('cE').textContent='';if(need())return $('cE').textContent='اختار هتركب منين الأول';
       if(st.pay!=='cash'&&ref.length<4)return $('cE').textContent='اكتب رقم العملية بعد ما تحوّل';
       const g=$('gml').value.trim();let pick=st.pick;const mm=g.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);if(!pick&&mm)pick={lat:+mm[1],lng:+mm[2]};
       if(g&&!/^https:\/\//.test(g))return $('cE').textContent='اللينك لازم يبدأ بـ https://';
@@ -1074,6 +1090,9 @@ addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 applyBrand.svg=window._defLogo||$('logoBox').innerHTML;
 api.start(()=>api.watchBrand(b=>{applyBrand(b);if(['book','a_brand'].includes(st.view))soft()})).then(enter).catch(e=>{console.error(e);$('main').innerHTML='<p class="empty">مقدرناش نتصل بالسيرفر. اتأكد من الإنترنت وبيانات Firebase.</p>'});
 }
+
+/* معاينة شكل الخريطة: ?maptest */
+if(/[?&]maptest/.test(location.search))setTimeout(async()=>{const d=document.createElement('div');d.className='map';d.style.cssText='position:fixed;inset:0;height:auto;z-index:9999;margin:0;border-radius:0';document.body.appendChild(d);const mp=await makeMap(d,{});const P=pathFor('go');let i=0;mp.van(P[0][0],P[0][1]);setInterval(()=>{i=Math.min(P.length-1,i+3);mp.van(P[i][0],P[i][1])},2000)},400);
 </script>
 </body>
 </html>
