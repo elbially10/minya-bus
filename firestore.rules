@@ -32,9 +32,9 @@ service cloud.firestore {
       allow write: if can('drivers');
     }
 
-    // أرقام موبايلات السواقين: الأدمنز والسواقين بس، مش الركاب
+    // أرقام موبايلات السواقين: كل المتفعّلين يشوفوها (أرقام الركاب مش بتظهر لبعض)
     match /driversPriv/{id} {
-      allow read: if can('drivers') || can('trips') || can('bookings') || isDriver();
+      allow read: if ok();
       allow write: if can('drivers');
     }
 

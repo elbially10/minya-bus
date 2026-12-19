@@ -541,7 +541,7 @@ async function enter(me){
   offs.push(api.watchMe(me.uid,u=>{if(u&&sig(u)!==sig(st.me)){toast('صلاحياتك اتغيرت');enter(u)}}));
   if(me.status!=='approved'){st.view='pending';return render()}
   offs.push(api.watchTrips(onTrips),api.watchSchedules(s=>{st.scheds=s;soft()}),api.watchPoints(p=>{st.points=p;soft()}),api.watchSettings(s=>{st.set=s;soft()}),api.watchDrivers(d=>{st.drivers=d;soft()}));
-  if(isStaff()||hasDrv())offs.push(api.watchDriverPhones(m=>{st.dph=m;soft()}));
+  offs.push(api.watchDriverPhones(m=>{st.dph=m;soft()}));
   if(isStaff()){
     if(can('users')||me.role==='super')offs.push(api.watchUsers(u=>{st.users=u;soft()}));
     if(can('bookings'))offs.push(api.watchBookings(b=>{st.all=b;soft()}));
@@ -681,7 +681,7 @@ function receipt(b){
 
 V.tickets=()=>{const l=[...st.mine].sort((a,b)=>ms(b.createdAt)-ms(a.createdAt));
   return `<h2>تذاكري</h2>${notifBtn()}${l.length?'<div class="li">'+l.map((b,i)=>{const d=drvOf(b.driverId);return `<div class="it" style="animation-delay:${i*60}ms"><div class="h"><div><b>${esc(b.trip?.time)} · ${dLabel(b.trip?.date)}</b><div class="mut">${DIR[b.trip?.dir]||''} · كراسي ${esc((b.seats||[]).join('، '))}</div></div>${chipP(b)}</div>
-    ${d?`<div class="mut" style="display:flex;align-items:center;gap:8px;margin-top:8px">${plate(d)} ${esc(d.name)}</div>`:''}
+    ${d?`<div class="mut" style="display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">${plate(d)} ${esc(d.name)}${drvPhone(d.id)?` · <a href="tel:${esc(drvPhone(d.id))}" class="ltr" style="color:var(--nile)">${esc(drvPhone(d.id))}</a> · <a class="wa" href="${wa(drvPhone(d.id))}" target="_blank" rel="noopener" style="color:#25d366">${waIc}</a>`:''}</div>`:''}
     ${b.status==='cancelled'?'':`<div class="acts"><button class="pri" data-r="${esc(b.id)}">${b.payStatus==='pending'||b.payStatus==='rejected'?'التفاصيل':'الإيصال'}</button><button class="ghost" data-tr="${esc(b.tripId)}">العربية فين؟</button>${!b.boarded&&b.trip?.date===today()?`<button class="sand" data-ib="${esc(b.id)}">ركبت ✓</button>`:''}${b.boarded?'<span class="chip g">ركبت ✓</span>':''}</div>`}</div>`}).join('')+'</div>':'<p class="empty">لسه محجزتش. روح على "احجز".</p>'}`};
 AFTER.tickets=()=>{document.querySelectorAll('[data-ib]').forEach(x=>x.onclick=async()=>{try{await api.updateBooking(x.dataset.ib,{boarded:true});toast('رحلة سعيدة 🚐')}catch(e){toast(msg(e))}});document.querySelectorAll('[data-r]').forEach(x=>x.onclick=()=>receipt(st.mine.find(b=>b.id===x.dataset.r)));
   document.querySelectorAll('[data-tr]').forEach(x=>x.onclick=()=>{st.track=x.dataset.tr;go('track')})};
@@ -696,7 +696,7 @@ V.track=()=>{const ids=[...new Set(st.mine.filter(b=>b.status==='active').map(b=
   const t=ts.find(x=>x.id===st.track),d=drvOf(t.driverId);
   return `<h2>العربية فين؟</h2><label for="trs">الرحلة</label><select id="trs">${ts.map(t=>`<option value="${esc(t.id)}" ${t.id===st.track?'selected':''}>${esc(t.time)} · ${dayName(t.date)} · ${DIR[t.dir]}</option>`).join('')}</select>
   <div class="mapw"><div class="map big" id="tmap"></div><button class="fol" id="fol" aria-pressed="${follow}">◎ تابع العربية</button><div class="mcard" id="lvInfo"></div></div>
-  ${drvCard(d)}${notifBtn()}`};
+  ${drvCard(d)}${d&&drvPhone(d.id)?`<div class="acts"><a href="tel:${esc(drvPhone(d.id))}">📞 كلّم السواق <span class="ltr">${esc(drvPhone(d.id))}</span></a><a class="wa" href="${wa(drvPhone(d.id),'أهلاً، أنا حاجز معاك في رحلة '+t.time)}" target="_blank" rel="noopener">${waIc} واتساب السواق</a></div>`:''}${notifBtn()}`};
 AFTER.track=async()=>{const s=$('trs');if(!s)return;s.onchange=()=>{st.track=s.value;render()};
   const f=$('fol');f.onclick=()=>{follow=!follow;f.ariaPressed=follow;liveMap?.follow(follow)};
   const t=st.trips.find(x=>x.id===st.track),b=st.mine.find(x=>x.tripId===st.track&&x.status==='active');
