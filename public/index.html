@@ -4,6 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ميكروباص منية النصر – السلام</title>
+<script>try{var _b=JSON.parse(localStorage.getItem('mb-brand')||'null');document.documentElement.classList.add('nb');if(_b&&_b.name)document.title=_b.name}catch(e){document.documentElement.classList.add('nb')}</script>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#071b21">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="أبو ملك">
+<link rel="apple-touch-icon" href="/icons/apple-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
+<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
+<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
 <meta name="claude:search" content="تطبيق حجز كراسي ميكروباص بين منية النصر بالدقهلية وموقف السلام الإقليمي بتصميم ليلي متحرك: مشهد غروب وميكروباص ماشي على الطريق. الراكب يعمل حساب ويستنى الموافقة، يختار كرسيه، يدفع كاش أو إنستاباي أو محفظة، ويطلع له إيصال بكود وQR ويتابع العربية على الخريطة. فيه سوبر أدمن يحدد صلاحيات الأدمنز، وسواقين بعربياتهم ونمرهم يشاركوا اللوكيشن ويتحققوا من الإيصالات.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
@@ -40,6 +55,7 @@ label{display:block;font-size:14px;color:var(--mut);margin:12px 0 5px;font-weigh
 <body>
 
 <style>
+.nb #appName,.nb #heroH,.nb #heroP,.nb #logoBox{visibility:hidden}
 .scene{position:relative;height:var(--sh,330px);overflow:hidden;background:linear-gradient(#08242c 0%,#134652 40%,#b85a45 80%,#ff9a5a 100%);transition:height .5s cubic-bezier(.2,.8,.2,1)}
 .scene.sm{--sh:178px}
 .stars{position:absolute;inset:0 0 45% 0}
@@ -105,10 +121,14 @@ label{display:block;font-size:14px;color:var(--mut);margin:12px 0 5px;font-weigh
       <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="14" fill="#ff7a45"/><path d="M8 27V17a5 5 0 0 1 5-5h15l7 8v7a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2Z" fill="#fff"/><path d="M12 15h7v6h-8v-3a3 3 0 0 1 1-3Zm9 0h6l4 6H21Z" fill="#0c2a31"/><circle cx="14" cy="30" r="3.4" fill="#0c2a31" stroke="#fff" stroke-width="2"/><circle cx="30" cy="30" r="3.4" fill="#0c2a31" stroke="#fff" stroke-width="2"/></svg></span>
       <div><b id="appName">ميكروباص الدقهلية</b><small id="hello">منية النصر ⇄ موقف السلام</small></div>
     </div>
-    <button class="ghost hide" id="outBtn">خروج</button>
+    <div style="display:flex;gap:6px"><button class="ghost hide" id="instBtn">📲 ثبّت التطبيق</button><button class="ghost hide" id="outBtn">خروج</button></div>
   </div></div>
   <div class="heroT" id="heroT"><h1 id="heroH">كرسيك مستنيك</h1><p id="heroP">احجز مكانك من البيت، وتابع العربية وهي جاية</p></div>
 </header>
+<script>(function(){try{var b=JSON.parse(localStorage.getItem('mb-brand')||'null');if(!b)return;var g=function(i){return document.getElementById(i)};
+  if(b.name)g('appName').textContent=b.name;if(b.heroT)g('heroH').textContent=b.heroT;if(b.heroS)g('heroP').textContent=b.heroS;
+  if(b.logo&&/^data:image\//.test(b.logo)){var lb=g('logoBox');window._defLogo=lb.innerHTML;lb.innerHTML='';var im=document.createElement('img');im.src=b.logo;im.alt='';lb.appendChild(im)}document.documentElement.classList.remove('nb')}catch(e){}})();
+setTimeout(function(){document.documentElement.classList.remove('nb')},3000);</script>
 <p class="demo" id="demoNote">نسخة تجريبية: البيانات أمثلة ومحفوظة على الجهاز ده بس.</p>
 
 <style>
@@ -331,7 +351,7 @@ function DemoAPI(){
   const strip=u=>{const {h,...r}=u;return JSON.parse(JSON.stringify(r))};
   const cp=o=>JSON.parse(JSON.stringify(o));
   return {
-    async start(){
+    async start(onInit){
       try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
       if(!S||!S.users){const d=today(),h=await H('123456');
         S={session:null,
@@ -351,7 +371,7 @@ function DemoAPI(){
         S.bookings.push({id:id(),tripId:'s1_'+d,point:{id:'p1',name:'موقف منية النصر',price:60},driverId:'d1',uid:'u_p2',name:'منى عادل',phone:'01011122233',seats:[1,4,5],total:180,pay:'instapay',payRef:'889201',payStatus:'pending',status:'active',pickup:{lat:30.98,lng:31.59},gmap:'',code:'K7Q2MX',trip:{dir:'go',date:d,time:'06:30'},createdAt:Date.now()});
         emit()}
       addEventListener('storage',e=>{if(e.key===K&&e.newValue){try{const n=JSON.parse(e.newValue);n.session=S.session;S=n;L.forEach(f=>f())}catch(x){}}});
-      const u=S.users.find(x=>x.uid===S.session);return u?strip(u):null},
+      onInit&&onInit();const u=S.users.find(x=>x.uid===S.session);return u?strip(u):null},
     async login(phone,pass){const u=S.users.find(x=>x.phone===phone);if(!u||u.h!==await H(pass))throw new Error('bad');S.session=u.uid;emit();return strip(u)},
     async register(name,phone,pass){if(S.users.some(x=>x.phone===phone))throw new Error('exists');if(pass.length<6)throw new Error('weak-password');const u={uid:id(),name,phone,role:'passenger',status:'pending',perms:{},h:await H(pass),createdAt:Date.now()};S.users.push(u);S.session=u.uid;emit();return strip(u)},
     async refresh(){const u=S.users.find(x=>x.uid===S.session);return u?strip(u):null},
@@ -394,9 +414,11 @@ function FireAPI(){
   const list=s=>s.docs.map(d=>({id:d.id,...d.data()}));
   const bad=e=>{console.error(e);toast(msg(e))};
   return {
-    async start(){const V='10.12.2',g=n=>loadJS(`https://www.gstatic.com/firebasejs/${V}/firebase-${n}-compat.js`);
-      await g('app');await Promise.all([g('auth'),g('firestore')]);
+    async start(onInit){const V='10.12.2',g=n=>loadJS(`https://www.gstatic.com/firebasejs/${V}/firebase-${n}-compat.js`);
+      const ga=g('app');await ga;await Promise.all([g('auth'),g('firestore')]);
       firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.firestore();FS=firebase.firestore.FieldValue;
+      try{db.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
+      onInit&&onInit();
       const u=await new Promise(r=>{const off=auth.onAuthStateChanged(x=>{off();r(x)})});return u?prof(u):null},
     async login(phone,pass){const c=await auth.signInWithEmailAndPassword(em(phone),pass);return prof(c.user)},
     async register(name,phone,pass){const c=await auth.createUserWithEmailAndPassword(em(phone),pass);const p={name,phone,role:'passenger',status:'pending',createdAt:FS.serverTimestamp()};await db.doc('users/'+c.user.uid).set(p);return {uid:c.user.uid,...p}},
@@ -947,7 +969,7 @@ AFTER.a_brand=()=>{AFTER.a_home();if(!$('bf2'))return;
   $('bL').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const c=document.createElement('canvas'),z=160;c.width=c.height=z;const g=c.getContext('2d'),s=Math.min(im.width,im.height);g.fillStyle='#fff';g.fillRect(0,0,z,z);g.drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,z,z);newLogo=c.toDataURL('image/jpeg',.85);URL.revokeObjectURL(u);const n=$('bN').value,h=$('bH').value,s2=$('bS').value;render();$('bN').value=n;$('bH').value=h;$('bS').value=s2};im.onerror=()=>toast('الصورة دي مش شغالة');im.src=u};
   const r=$('bR');if(r)r.onclick=()=>{newLogo='';render()};
   $('bf2').onsubmit=async e=>{e.preventDefault();try{await api.setBrand({name:$('bN').value.trim(),heroT:$('bH').value.trim(),heroS:$('bS').value.trim(),ahead:+$('bA').value,...(newLogo!==null?{logo:newLogo}:{})});newLogo=null;toast('اتحفظ ✓')}catch(x){toast(msg(x))}}};
-function applyBrand(b){st.brand=b||{};const n=st.brand.name||'ميكروباص الدقهلية';$('appName').textContent=n;document.title=n;$('heroH').textContent=st.brand.heroT||'كرسيك مستنيك';$('heroP').textContent=st.brand.heroS||'احجز مكانك من البيت، وتابع العربية وهي جاية';
+function applyBrand(b){st.brand=b||{};try{localStorage.setItem('mb-brand',JSON.stringify({name:st.brand.name||'',heroT:st.brand.heroT||'',heroS:st.brand.heroS||'',logo:st.brand.logo||''}))}catch(e){}document.documentElement.classList.remove('nb');const n=st.brand.name||'ميكروباص الدقهلية';$('appName').textContent=n;document.title=n;$('heroH').textContent=st.brand.heroT||'كرسيك مستنيك';$('heroP').textContent=st.brand.heroS||'احجز مكانك من البيت، وتابع العربية وهي جاية';
   const lg=st.brand.logo;if(lg&&/^data:image\//.test(lg)){$('logoBox').innerHTML='';const i=document.createElement('img');i.src=lg;i.alt='';$('logoBox').appendChild(i)}
   else if(!$('logoBox').querySelector('svg'))$('logoBox').innerHTML=applyBrand.svg;}
 
@@ -1007,9 +1029,23 @@ function checkArrivals(){if(st.me?.role!=='passenger')return;let hit=null;
   $('iBrd').onclick=async()=>{try{await api.updateBooking(hit.id,{boarded:true});el.remove();confetti();toast('رحلة سعيدة 🚐')}catch(x){toast(msg(x))}};
   $('iLat').onclick=()=>{snooze[hit.id]=Date.now()+3*60000;el.remove()}}
 
+/* ========= تثبيت التطبيق على الموبايل (PWA) ========= */
+let instEvt=null;
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function showInst(){$('instBtn').classList.toggle('hide',standalone()||!(instEvt||isIOS))}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;showInst()});
+addEventListener('appinstalled',()=>{instEvt=null;showInst();toast('اتثبّت ✓ هتلاقيه على الشاشة الرئيسية')});
+$('instBtn').onclick=async()=>{if(instEvt){instEvt.prompt();try{await instEvt.userChoice}catch(e){}instEvt=null;showInst();return}
+  open(`<h2>ثبّت التطبيق على الآيفون</h2><ol style="line-height:2.1;padding-inline-start:20px;margin:14px 0">
+    <li>افتح الموقع من <b>Safari</b></li><li>دوس على زرار المشاركة <b>⬆️</b> تحت</li><li>اختار <b>Add to Home Screen</b> (إضافة إلى الشاشة الرئيسية)</li><li>دوس <b>Add</b> (إضافة)</li></ol>
+    <p class="mut">هتلاقي أيقونة التطبيق على الشاشة الرئيسية، وتفتحه على طول من غير اللينك.</p>`)};
+showInst();
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!DEMO)try{navigator.serviceWorker.register('/sw.js').catch(()=>{})}catch(e){}
+
 addEventListener('keydown',e=>{if(e.key==='Escape')close()});
-applyBrand.svg=$('logoBox').innerHTML;
-api.start().then(me=>{api.watchBrand(b=>{applyBrand(b);if(['book','a_brand'].includes(st.view))soft()});enter(me)}).catch(e=>{console.error(e);$('main').innerHTML='<p class="empty">مقدرناش نتصل بالسيرفر. اتأكد من الإنترنت وبيانات Firebase.</p>'});
+applyBrand.svg=window._defLogo||$('logoBox').innerHTML;
+api.start(()=>api.watchBrand(b=>{applyBrand(b);if(['book','a_brand'].includes(st.view))soft()})).then(enter).catch(e=>{console.error(e);$('main').innerHTML='<p class="empty">مقدرناش نتصل بالسيرفر. اتأكد من الإنترنت وبيانات Firebase.</p>'});
 }
 </script>
 </body>
