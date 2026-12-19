@@ -427,7 +427,9 @@ function FireAPI(){
       firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.firestore();FS=firebase.firestore.FieldValue;
       try{db.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
       onInit&&onInit();
-      const u=await new Promise(r=>{const off=auth.onAuthStateChanged(x=>{off();r(x)})});return u?prof(u):null},
+      const u=await new Promise(r=>{const off=auth.onAuthStateChanged(x=>{off();r(x)})});
+      auth.onAuthStateChanged(x=>{const a=x?.uid||null,b=st.me?.uid||null;if(st.authBusy)return;if(a!==b&&(b||a))setTimeout(()=>{if((auth.currentUser?.uid||null)!==(st.me?.uid||null)&&!st.authBusy)location.reload()},800)});
+      return u?prof(u):null},
     async login(phone,pass){const c=await auth.signInWithEmailAndPassword(em(phone),pass);return prof(c.user)},
     async register(name,phone,pass){const c=await auth.createUserWithEmailAndPassword(em(phone),pass);const p={name,phone,role:'passenger',status:'pending',createdAt:FS.serverTimestamp()};await db.doc('users/'+c.user.uid).set(p);return {uid:c.user.uid,...p}},
     async refresh(){return auth.currentUser?prof(auth.currentUser):null},
@@ -592,7 +594,7 @@ async function enter(me){
   else if(me.role==='driver'){if(autoOn())geoStart();offs.push(api.watchBookings(b=>{st.all=b;soft()},me.driverId||'-'));st.view='d_home'}
   else{offs.push(api.watchMine(me.uid,b=>{st.mine=b;soft();checkArrivals()}));st.view='book'}
   render()}
-$('outBtn').onclick=async()=>{stopLive(true);await api.logout();enter(null)};
+$('outBtn').onclick=async()=>{stopLive(true);st.authBusy=1;await api.logout();enter(null);st.authBusy=0};
 
 /* ========= الرسم ========= */
 function render(){
@@ -623,9 +625,9 @@ AFTER.auth=()=>{const eye=$('pwEye');if(eye)eye.onclick=()=>{const i=$('aPw');i.
   document.querySelectorAll('[data-at]').forEach(b=>b.onclick=()=>{st.authTab=b.dataset.at;lastView='';render()});
   $('af').onsubmit=async e=>{e.preventDefault();const lat=v=>v.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)),ph=lat($('aPh').value).replace(/\D/g,''),raw=$('aPw').value,pw=lat(raw).trim();$('aE').textContent='';
     if(!/^01[0125]\d{8}$/.test(ph))return $('aE').textContent='الرقم لازم يكون 11 رقم ويبدأ بـ 010 أو 011 أو 012 أو 015';
-    const btn=e.submitter;if(btn)btn.disabled=true;
+    const btn=e.submitter;if(btn)btn.disabled=true;st.authBusy=1;
     try{const me=st.authTab==='reg'?await api.register($('aN').value.trim(),ph,pw):await (async()=>{const vs=[...new Set([raw,pw,pw.charAt(0).toLowerCase()+pw.slice(1)])];let er;for(const v of vs){try{return await api.login(ph,v)}catch(x){er=x;if(!/invalid-credential|wrong-password|bad/.test(String(x?.code||x?.message)))throw x}}throw er})();
-      if(!me)throw new Error('noprof');enter(me)}catch(x){$('aE').textContent=msg(x);if(btn)btn.disabled=false}}};
+      if(!me)throw new Error('noprof');st.authBusy=0;enter(me)}catch(x){st.authBusy=0;$('aE').textContent=msg(x);if(btn)btn.disabled=false}}};
 
 V.pending=()=>{const r=st.me.status==='rejected';return `<div class="auth gl" style="text-align:center;padding:30px 20px">
   <svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="38" fill="none" stroke="${r?'#ff5d6c':'#f5cf7a'}" stroke-width="5" stroke-dasharray="${r?'0':'18 10'}"><animateTransform attributeName="transform" type="rotate" from="0 42 42" to="360 42 42" dur="8s" repeatCount="indefinite"/></circle><path d="${r?'M28 28l28 28M56 28 28 56':'M42 22v22l14 9'}" stroke="${r?'#ff5d6c':'#f5cf7a'}" stroke-width="6" stroke-linecap="round" fill="none"/></svg>
@@ -646,25 +648,29 @@ function vanHTML(t){const tk=t?.taken||[];curNames=t?.seatNames||{};let h=`<div 
 const drvCard=d=>d?`<div class="gl drvC"><div class="av">${esc(d.name.trim()[0]||'س')}</div><div style="flex:1"><b>${esc(d.name)}</b><div class="mut">${KIND[d.kind||'micro']}${d.model?' · '+esc(d.model):''}${d.carNo?' · عربية رقم '+esc(d.carNo):''}</div></div>${plate(d)}</div>`:'';
 
 const visT=()=>sortT(allTrips().filter(t=>!t.cancelled&&!(t.date===today()&&t.time<nowHM())));
+const carP=(p,t)=>+p.car||(+p.price*capOf(t));
+const prTxt=t=>{const p=ptsFor(t.dir);return p.length?'من '+Math.min(...p.map(x=>+x.price))+' ج':(+t.price||0)+' ج'};
 const ptsFor=dir=>(st.points||[]).filter(p=>p.dir===dir).sort((a,b)=>(b.price-a.price)||a.name.localeCompare(b.name));
 const dayName=d=>d===today()?'النهارده':d===addDays(1)?'بكرة':WD[wday(d)]+' '+d.slice(8)+'/'+d.slice(5,7);
 V.book=()=>{const ds=dates();if(st.day>=ds.length)st.day=0;const day=ds[st.day];
   let list=visT().filter(t=>t.dir===st.dir&&t.date===day);const vv=visT().filter(t=>ds.includes(t.date)),nx=vv.find(t=>t.dir===st.dir&&t.date>day)||vv.find(t=>t.dir===st.dir),ot=vv.find(t=>t.dir!==st.dir);
   if(!list.length&&nx&&!st.autoDay){st.autoDay=1;st.day=ds.indexOf(nx.date);return V.book()}if(list.length)st.autoDay=1;
   if(!list.find(t=>t.id===st.cur)){st.cur=list[0]?.id||null;st.sel=[]}
-  const t=list.find(x=>x.id===st.cur),pts=ptsFor(st.dir),lo=pts.length?Math.min(...pts.map(p=>+p.price)):t?.price;
+  const t=list.find(x=>x.id===st.cur);if(st.whole&&(!t||(t.taken||[]).length||st.sel.length!==capOf(t)))st.whole=false;const pts=ptsFor(st.dir),lo=pts.length?Math.min(...pts.map(p=>+p.price)):t?.price;
   return `<div class="seg"><button data-d="go" aria-pressed="${st.dir==='go'}">رايح السلام</button><button data-d="back" aria-pressed="${st.dir==='back'}">راجع منية النصر</button></div>
   <div class="dates">${ds.map((d,i)=>`<button data-day="${i}" aria-pressed="${i===st.day}">${dayName(d)}</button>`).join('')}</div>
-  <div class="trips">${list.map(x=>{const k=(x.taken||[]).length,f=capOf(x)-k;return `<button class="trip" data-t="${esc(x.id)}" aria-pressed="${x.id===st.cur}"><b>${T12(x.time)}</b><small>${f?f+' فاضي':'كامل'} · ${esc(x.price)} ج</small><span class="fl"><i style="width:${k/capOf(x)*100}%"></i></span></button>`}).join('')||`<p class="mut">مفيش رحلات في اليوم ده في الاتجاه ده.</p>${nx?`<button class="sand" data-jd="${ds.indexOf(nx.date)}" data-jt="${esc(nx.id)}">أقرب رحلة: ${dayName(nx.date)} ${T12(nx.time)}</button>`:ot?`<button class="sand" data-jdir="${ot.dir}">فيه رحلات ${DIR[ot.dir]}</button>`:''}`}</div>
+  <div class="trips">${list.map(x=>{const k=(x.taken||[]).length,f=capOf(x)-k;return `<button class="trip" data-t="${esc(x.id)}" aria-pressed="${x.id===st.cur}"><b>${T12(x.time)}</b><small>${f?f+' فاضي':'كامل'} · ${prTxt(x)}</small><span class="fl"><i style="width:${k/capOf(x)*100}%"></i></span></button>`}).join('')||`<p class="mut">مفيش رحلات في اليوم ده في الاتجاه ده.</p>${nx?`<button class="sand" data-jd="${ds.indexOf(nx.date)}" data-jt="${esc(nx.id)}">أقرب رحلة: ${dayName(nx.date)} ${T12(nx.time)}</button>`:ot?`<button class="sand" data-jdir="${ot.dir}">فيه رحلات ${DIR[ot.dir]}</button>`:''}`}</div>
   ${t?drvCard(drvOf(t.driverId))+vanHTML(t)+`<div class="lg"><span>فاضي</span><span class="t">محجوز</span><span class="m">اختيارك</span></div>
-  <div class="dock"><div><b>${st.sel.length?(pts.length&&lo!==t.price?'من '+st.sel.length*lo:st.sel.length*t.price)+' ج':esc(t.price)+' ج'}</b><small>${st.sel.length?'كراسي '+st.sel.join('، '):'للكرسي · اختار كرسيك'}</small></div><button class="pri" id="nx" ${st.sel.length?'':'disabled'}>كمّل الحجز</button></div>`:''}`};
+  ${!(t.taken||[]).length?`<button class="${st.whole?'pri':'sand'} w" id="whole" style="margin-top:10px">🚐 ${st.whole?'العربية كلها متختارة ✓':'احجز العربية كلها ('+capOf(t)+' كرسي)'}</button>`:''}
+  <div class="dock"><div><b>${st.whole?(pts.length?'من '+Math.min(...pts.map(p=>carP(p,t))):(+t.price*capOf(t)))+' ج':st.sel.length?(pts.length?'من ':'')+st.sel.length*(pts.length?lo:+t.price)+' ج':prTxt(t)}</b><small>${st.whole?'العربية كلها 🚐':st.sel.length?'كراسي '+st.sel.join('، '):'للكرسي · اختار كرسيك'}</small></div><button class="pri" id="nx" ${st.sel.length?'':'disabled'}>كمّل الحجز</button></div>`:''}`};
 AFTER.book=()=>{
   document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{st.dir=b.dataset.d;st.cur=null;st.sel=[];lastView='';render()});
   document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{st.day=+b.dataset.day;st.cur=null;st.sel=[];render()});
   document.querySelectorAll('[data-jd]').forEach(b=>b.onclick=()=>{st.day=+b.dataset.jd;st.cur=b.dataset.jt;st.sel=[];render()});
   document.querySelectorAll('[data-jdir]').forEach(b=>b.onclick=()=>{st.dir=b.dataset.jdir;st.cur=null;st.sel=[];st.autoDay=0;render()});
   document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{st.cur=b.dataset.t;st.sel=[];render()});
-  const v=$('van');if(v)v.onclick=e=>{const b=e.target.closest('.seat');if(!b||b.disabled)return;const n=+b.dataset.n;st.sel=st.sel.includes(n)?st.sel.filter(x=>x!==n):[...st.sel,n].sort((a,b)=>a-b);render()};
+  const wh=$('whole');if(wh)wh.onclick=()=>{const t=allTrips().find(x=>x.id===st.cur);if(!t)return;if(st.whole){st.whole=false;st.sel=[]}else{st.whole=true;st.sel=Array.from({length:capOf(t)},(_,i)=>i+1)}render()};
+  const v=$('van');if(v)v.onclick=e=>{const b=e.target.closest('.seat');if(!b||b.disabled)return;st.whole=false;const n=+b.dataset.n;st.sel=st.sel.includes(n)?st.sel.filter(x=>x!==n):[...st.sel,n].sort((a,b)=>a-b);render()};
   const nx=$('nx');if(nx)nx.onclick=checkout};
 
 /* ========= الشيت والدفع ========= */
@@ -674,7 +680,7 @@ $('ov').onclick=e=>{if(e.target===$('ov'))close()};
 function checkout(){
   const t=allTrips().find(x=>x.id===st.cur);if(!t)return;st.pick=null;const s=st.set,pts=ptsFor(t.dir);
   if(!pts.find(p=>p.id===st.ptSel))st.ptSel=pts[0]?.id||'';
-  const pt=()=>pts.find(p=>p.id===st.ptSel),each=()=>pt()?+pt().price:+t.price,tot=()=>st.sel.length*each();
+  const pt=()=>pts.find(p=>p.id===st.ptSel),each=()=>pt()?+pt().price:+t.price,tot=()=>st.whole?(pt()?carP(pt(),t):+t.price*capOf(t)):st.sel.length*each();
   const draw=()=>{const ep=st.pay!=='cash',val=st.pay==='instapay'?s.instapay:s.wallet;
     $('payBox').innerHTML=Object.entries(PAY).map(([k,n])=>`<button class="pay" data-p="${k}" aria-pressed="${st.pay===k}"><i>${k==='cash'?'كاش':k==='instapay'?'IPN':'محفظة'}</i><span>${n}<small>${k==='cash'?'تدفع للسواق وانت راكب':'حوّل وابعت رقم العملية، والأدمن يأكد'}</small></span></button>`).join('')
       +(ep?`<div class="payto"><div><span>حوّل <b style="color:var(--sand)">${tot()} ج</b> على:</span></div>
@@ -684,9 +690,9 @@ function checkout(){
     $('cf').textContent=`احجز · ${tot()} ج`;
     document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const r=$('ref')?.value;st.pay=b.dataset.p;draw();if(r&&$('ref'))$('ref').value=r});
     document.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>{navigator.clipboard?.writeText(b.dataset.cp).then(()=>toast('اتنسخ ✓'),()=>toast(b.dataset.cp))})};
-  open(`<h2>تأكيد الحجز</h2><p class="mut">${DIR[t.dir]} · ${dayName(t.date)} · الساعة ${T12(t.time)}<br>كراسي ${st.sel.join('، ')}</p>
+  open(`<h2>تأكيد الحجز</h2><p class="mut">${DIR[t.dir]} · ${dayName(t.date)} · الساعة ${T12(t.time)}<br>${st.whole?'🚐 العربية كلها ('+st.sel.length+' كرسي)':'كراسي '+st.sel.join('، ')}</p>
     <label for="ptS" style="font-size:16px;color:var(--ink);font-weight:700;margin-top:16px">هتركب منين؟</label>
-    <select id="ptS">${pts.length?pts.map(p=>`<option value="${esc(p.id)}" ${p.id===st.ptSel?'selected':''}>${esc(p.name)} — ${esc(p.price)} ج للكرسي</option>`).join(''):`<option value="">من أول الخط — ${esc(t.price)} ج للكرسي</option>`}</select>
+    <select id="ptS">${pts.length?pts.map(p=>`<option value="${esc(p.id)}" ${p.id===st.ptSel?'selected':''}>${esc(p.name)} — ${st.whole?carP(p,t)+' ج العربية كلها':esc(p.price)+' ج للكرسي'}</option>`).join(''):`<option value="">من أول الخط — ${st.whole?+t.price*capOf(t)+' ج العربية كلها':esc(t.price)+' ج للكرسي'}</option>`}</select>
     <details style="margin-top:12px"><summary class="mut" style="cursor:pointer;padding:8px 0">حدد مكانك بالظبط (اختياري)</summary>
       <p class="mut" style="margin:4px 0 0">دوس على الخريطة على مكانك، أو حط لينك لوكيشن جوجل ماب.</p>
       <div class="map" id="pmap"></div>
@@ -703,7 +709,7 @@ function checkout(){
       const g=$('gml').value.trim();let pick=st.pick;const mm=g.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);if(!pick&&mm)pick={lat:+mm[1],lng:+mm[2]};
       if(g&&!/^https:\/\//.test(g))return $('cE').textContent='اللينك لازم يبدأ بـ https://';
       $('cf').disabled=true;const P=pt();
-      try{const me=st.me,b=await api.book({tripId:t.id,driverId:t.driverId||'',uid:me.uid,name:me.name,phone:me.phone,seats:st.sel,total:tot(),point:P?{id:P.id,name:P.name,price:+P.price}:null,pay:st.pay,payRef:ref,payStatus:st.pay==='cash'?'cash':'pending',status:'active',pickup:pick||null,gmap:g,code:code6(),trip:{dir:t.dir,date:t.date,time:t.time}},t.v?t:null);
+      try{const me=st.me,b=await api.book({tripId:t.id,driverId:t.driverId||'',uid:me.uid,name:me.name,phone:me.phone,seats:st.sel,whole:!!st.whole,total:tot(),point:P?{id:P.id,name:P.name,price:+P.price}:null,pay:st.pay,payRef:ref,payStatus:st.pay==='cash'?'cash':'pending',status:'active',pickup:pick||null,gmap:g,code:code6(),trip:{dir:t.dir,date:t.date,time:t.time}},t.v?t:null);
         st.sel=[];close();confetti();st.view='tickets';render();setTimeout(()=>receipt(b),350)}catch(x){$('cE').textContent=msg(x);$('cf').disabled=false}}})}
 
 /* ========= الإيصال ========= */
@@ -813,7 +819,8 @@ const drvOpts=sel=>`<option value="">من غير سواق</option>`+st.drivers.f
 const daysTxt=a=>(a||[]).length===7?'كل يوم':(a||[]).map(i=>WD[i]).join('، ');
 function tripForm(staff){return `<form class="gl" id="tf"><h3>رحلة جديدة</h3>
   <div class="f2"><div><label for="tD">الاتجاه</label><select id="tD"><option value="go">رايح السلام</option><option value="back">راجع منية النصر</option></select></div><div><label for="tT">الميعاد</label><input id="tT" type="time" required><small class="mut" id="tTv" style="display:block;margin-top:4px"></small></div></div>
-  <div class="f2"><div><label for="tP">سعر الكرسي (ج)</label><input id="tP" type="number" min="1" value="60" required></div>${staff?`<div><label for="tR">السواق والعربية</label><select id="tR">${drvOpts('')}</select></div>`:''}</div>
+  <div class="f2"><div id="tPw"><label for="tP">سعر الكرسي (ج)</label><input id="tP" type="number" min="1" value="60"><small class="mut" style="display:block;margin-top:4px">مفيش أماكن ركوب للاتجاه ده، فحط سعر للكرسي</small></div>${staff?`<div><label for="tR">السواق والعربية</label><select id="tR">${drvOpts('')}</select></div>`:''}</div>
+  <p class="mut" id="tPn" style="margin:10px 0 0">💡 السعر بيتحدد حسب مكان الركوب اللي الراكب بيختاره (من صفحة أماكن الركوب والأسعار).</p>
   <label class="ck" style="margin-top:12px"><input type="checkbox" id="tPin"> ثبّت الرحلة — تتكرر لوحدها بالتاريخ الجديد</label>
   <div id="tOnce"><label for="tDt">التاريخ</label><input id="tDt" type="date" required value="${today()}" min="${today()}"></div>
   <div id="tRep" class="hide"><label>الأيام</label><div class="days">${WD.map((n,i)=>`<label><input type="checkbox" data-wd="${i}" checked> ${n}</label>`).join('')}</div></div>
@@ -821,9 +828,9 @@ function tripForm(staff){return `<form class="gl" id="tf"><h3>رحلة جديد�
 function tripMgr(staff){const my=st.me.driverId,mine=t=>staff||t.driverId===my;
   const sc=st.scheds.filter(mine).sort((a,b)=>a.time.localeCompare(b.time)),ts=sortT(allTrips().filter(t=>mine(t)&&!t.hidden));
   return `${tripForm(staff)}
-  <h2 style="margin-top:22px">الرحلات المثبتة</h2><div class="li">${sc.map(s=>{const d=drvOf(s.driverId);return `<div class="it"><div class="h"><div><b>${T12(s.time)}</b> <span class="mut">${DIR[s.dir]}</span><div class="mut">${esc(daysTxt(s.days))} · ${esc(s.price)} ج${staff?' · '+(d?esc(d.name):'من غير سواق'):''}</div></div>${s.active===false?'<span class="chip r">متوقفة</span>':'<span class="chip g">شغالة</span>'}</div>
+  <h2 style="margin-top:22px">الرحلات المثبتة</h2><div class="li">${sc.map(s=>{const d=drvOf(s.driverId);return `<div class="it"><div class="h"><div><b>${T12(s.time)}</b> <span class="mut">${DIR[s.dir]}</span><div class="mut">${esc(daysTxt(s.days))} · ${prTxt(s)}${staff?' · '+(d?esc(d.name):'من غير سواق'):''}</div></div>${s.active===false?'<span class="chip r">متوقفة</span>':'<span class="chip g">شغالة</span>'}</div>
     <div class="acts"><button class="ghost" data-sp="${esc(s.id)}">${s.active===false?'شغّلها تاني':'وقّفها مؤقتًا'}</button><button class="ghost" data-sx="${esc(s.id)}">حذف</button></div></div>`}).join('')||'<p class="mut">مفيش رحلات مثبتة. علّم على "ثبّت الرحلة" وانت بتضيف.</p>'}</div>
-  <h2 style="margin-top:22px">الرحلات الجاية</h2><div class="li">${ts.map(t=>{const k=(t.taken||[]).length,bs=st.all.filter(b=>b.tripId===t.id&&b.status==='active');return `<div class="it" ${t.cancelled||past(t)?'style="opacity:.6"':''}><div class="h"><div><b>${T12(t.time)} · ${dayName(t.date)}</b><div class="mut">${DIR[t.dir]} · ${esc(t.price)} ج</div></div><div class="chips">${(t.cancelled||past(t))&&!k?`<button class="xbtn" data-x="${esc(t.id)}" aria-label="شيل الرحلة من القايمة">✕</button>`:''}${past(t)&&!t.cancelled?'<span class="chip r">ميعادها عدّى</span> ':''}${t.schedId?'<span class="chip y">مثبتة</span> ':''}${t.cancelled?'<span class="chip r">ملغية</span>':`<span class="chip n">${k}/${capOf(t)}</span>`}</div></div>
+  <h2 style="margin-top:22px">الرحلات الجاية</h2><div class="li">${ts.map(t=>{const k=(t.taken||[]).length,bs=st.all.filter(b=>b.tripId===t.id&&b.status==='active');return `<div class="it" ${t.cancelled||past(t)?'style="opacity:.6"':''}><div class="h"><div><b>${T12(t.time)} · ${dayName(t.date)}</b><div class="mut">${DIR[t.dir]} · ${prTxt(t)}</div></div><div class="chips">${(t.cancelled||past(t))&&!k?`<button class="xbtn" data-x="${esc(t.id)}" aria-label="شيل الرحلة من القايمة">✕</button>`:''}${past(t)&&!t.cancelled?'<span class="chip r">ميعادها عدّى</span> ':''}${t.schedId?'<span class="chip y">مثبتة</span> ':''}${t.cancelled?'<span class="chip r">ملغية</span>':`<span class="chip n">${k}/${capOf(t)}</span>`}</div></div>
     <div class="bar"><i style="width:${k/capOf(t)*100}%"></i></div><div class="mut" data-lvt="${esc(t.id)}"></div>
     ${staff?`<label for="as_${esc(t.id)}">السواق</label><select id="as_${esc(t.id)}" data-as="${esc(t.id)}">${drvOpts(t.driverId)}</select>`:''}
     <div class="acts">${t.cancelled?`<button class="ghost" data-cn="${esc(t.id)}" data-on="1">رجّع الرحلة</button>`:liveBtn(t)+(k?'':`<button class="ghost" data-cn="${esc(t.id)}">إلغاء اليوم ده</button>`)}${!t.schedId&&!k?`<button class="ghost" data-dl="${esc(t.id)}">حذف</button>`:''}${staff&&can('bookings')&&k?`<button class="ghost" data-bk="${esc(t.id)}">الحجوزات</button>`:''}</div>
@@ -847,8 +854,8 @@ function bookingSheet(id){const b=st.all.find(x=>x.id===id);if(!b)return;const i
     up('bsCash',{payStatus:'paid'},'اتسجل الكاش ✓');up('bsArr',{arrived:Date.now()},'اتبعت للراكب إنك وصلت 🔔');up('bsBrd',{boarded:true},'ركب ✓')})}
 function bindTripMgr(staff){
   document.querySelectorAll('[data-bs]').forEach(b=>b.onclick=()=>bookingSheet(b.dataset.bs));
-  const tT=$('tT');tT.oninput=tT.onchange=()=>$('tTv').textContent=tT.value?'يعني '+T12L(tT.value):'';const pin=$('tPin');pin.onchange=()=>{$('tOnce').classList.toggle('hide',pin.checked);$('tRep').classList.toggle('hide',!pin.checked);$('tDt').required=!pin.checked};
-  $('tf').onsubmit=async e=>{e.preventDefault();const f={dir:$('tD').value,time:$('tT').value,price:+$('tP').value,driverId:staff?$('tR').value:st.me.driverId};if(!$('tPin').checked&&$('tDt').value===today()&&f.time<nowHM())return toast('الميعاد ده عدّى النهارده. اتأكد من ص/م');
+  const tPu=()=>{const h=ptsFor($('tD').value).length>0;$('tPw').classList.toggle('hide',h);$('tPn').classList.toggle('hide',!h);$('tP').required=!h};$('tD').onchange=tPu;tPu();const tT=$('tT');tT.oninput=tT.onchange=()=>$('tTv').textContent=tT.value?'يعني '+T12L(tT.value):'';const pin=$('tPin');pin.onchange=()=>{$('tOnce').classList.toggle('hide',pin.checked);$('tRep').classList.toggle('hide',!pin.checked);$('tDt').required=!pin.checked};
+  $('tf').onsubmit=async e=>{e.preventDefault();const f={dir:$('tD').value,time:$('tT').value,price:ptsFor($('tD').value).length?0:+$('tP').value,driverId:staff?$('tR').value:st.me.driverId};if(!$('tPin').checked&&$('tDt').value===today()&&f.time<nowHM())return toast('الميعاد ده عدّى النهارده. اتأكد من ص/م');
     try{if(pin.checked){const days=[...document.querySelectorAll('[data-wd]:checked')].map(x=>+x.dataset.wd);if(!days.length)return toast('اختار يوم واحد على الأقل');await api.saveSchedule({...f,days,active:true});toast('الرحلة اتثبتت ✓ وهتتكرر لوحدها')}
       else{await api.addTrip({...f,date:$('tDt').value});toast('الرحلة اتضافت ✓')}$('tT').value=''}catch(x){toast(msg(x))}};
   document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=async()=>{const s=st.scheds.find(x=>x.id===b.dataset.sp);try{await api.saveSchedule({id:s.id,active:s.active===false})}catch(x){toast(msg(x))}});
@@ -960,11 +967,11 @@ AFTER.a_trips=()=>bindTripMgr(true);
 V.a_pts=()=>{const e=(st.points||[]).find(p=>p.id===st.editPt)||{};
   return `${back}<form class="gl" id="pf"><h3>${e.id?'تعديل مكان':'إضافة مكان ركوب'}</h3>
   <label for="pN">اسم المكان</label><input id="pN" required value="${esc(e.name)}" placeholder="مثلاً: مدخل دكرنس">
-  <div class="f2"><div><label for="pP">سعر الكرسي من هنا (ج)</label><input id="pP" type="number" min="1" required value="${esc(e.price)}"></div><div><label for="pD">الاتجاه</label><select id="pD"><option value="go" ${e.dir!=='back'?'selected':''}>رايح السلام</option><option value="back" ${e.dir==='back'?'selected':''}>راجع منية النصر</option></select></div></div>
+  <div class="f2"><div><label for="pP">سعر الكرسي من هنا (ج)</label><input id="pP" type="number" min="1" required value="${esc(e.price)}"></div><div><label for="pC">سعر العربية كلها من هنا (اختياري)</label><input id="pC" type="number" min="1" value="${esc(e.car||'')}" placeholder="لو فاضي = سعر الكرسي × عدد الكراسي"></div><div><label for="pD">الاتجاه</label><select id="pD"><option value="go" ${e.dir!=='back'?'selected':''}>رايح السلام</option><option value="back" ${e.dir==='back'?'selected':''}>راجع منية النصر</option></select></div></div>
   <div class="acts"><button class="pri">${e.id?'حفظ التعديل':'إضافة'}</button>${e.id?'<button type="button" class="ghost" id="pX">إلغاء</button>':''}</div></form>
-  ${['go','back'].map(d=>`<h2 style="margin-top:22px">${DIR[d]}</h2><div class="li">${ptsFor(d).map(p=>`<div class="it"><div class="h"><b>${esc(p.name)}</b><span class="chip y">${esc(p.price)} ج</span></div><div class="acts"><button class="ghost" data-pe="${esc(p.id)}">تعديل</button><button class="ghost" data-px="${esc(p.id)}">حذف</button></div></div>`).join('')||'<p class="mut">مفيش أماكن. الراكب هيدفع سعر الرحلة.</p>'}</div>`).join('')}`};
+  ${['go','back'].map(d=>`<h2 style="margin-top:22px">${DIR[d]}</h2><div class="li">${ptsFor(d).map(p=>`<div class="it"><div class="h"><b>${esc(p.name)}</b><span><span class="chip y">${esc(p.price)} ج للكرسي</span>${p.car?` <span class="chip o">🚐 ${esc(p.car)} ج العربية</span>`:''}</span></div><div class="acts"><button class="ghost" data-pe="${esc(p.id)}">تعديل</button><button class="ghost" data-px="${esc(p.id)}">حذف</button></div></div>`).join('')||'<p class="mut">مفيش أماكن. الراكب هيدفع سعر الرحلة.</p>'}</div>`).join('')}`};
 AFTER.a_pts=()=>{AFTER.a_home();
-  $('pf').onsubmit=async e=>{e.preventDefault();const x={name:$('pN').value.trim(),price:+$('pP').value,dir:$('pD').value};if(st.editPt)x.id=st.editPt;try{await api.savePoint(x);st.editPt=null;toast('اتحفظ ✓');render()}catch(y){toast(msg(y))}};
+  $('pf').onsubmit=async e=>{e.preventDefault();const x={name:$('pN').value.trim(),price:+$('pP').value,car:+$('pC').value||0,dir:$('pD').value};if(st.editPt)x.id=st.editPt;try{await api.savePoint(x);st.editPt=null;toast('اتحفظ ✓');render()}catch(y){toast(msg(y))}};
   const px=$('pX');if(px)px.onclick=()=>{st.editPt=null;render()};
   document.querySelectorAll('[data-pe]').forEach(b=>b.onclick=()=>{st.editPt=b.dataset.pe;render();scrollTo({top:0,behavior:'smooth'})});
   document.querySelectorAll('[data-px]').forEach(b=>b.onclick=async()=>{try{await api.delPoint(b.dataset.px);toast('اتحذف')}catch(x){toast(msg(x))}})};
