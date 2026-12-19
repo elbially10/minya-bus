@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="bg" cx="70%" cy="22%" r="95%">
+      <stop offset="0" stop-color="#1d5560"/><stop offset=".45" stop-color="#0d3139"/><stop offset="1" stop-color="#061419"/>
+    </radialGradient>
+    <radialGradient id="sun" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffcf7a"/><stop offset=".45" stop-color="#ff8a4c" stop-opacity=".85"/><stop offset="1" stop-color="#ff6a3d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff1c2"/><stop offset=".45" stop-color="#ffcf5c"/><stop offset="1" stop-color="#ff9a3c"/>
+    </linearGradient>
+    <linearGradient id="rib" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ff6a3d"/><stop offset="1" stop-color="#ff9a4c"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#efe4cf"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff3c4" stop-opacity=".9"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2d6a75"/><stop offset="1" stop-color="#0f2c33"/>
+    </linearGradient>
+    <clipPath id="sq"><rect width="1024" height="1024" rx="{R}"/></clipPath>
+  </defs>
+  <g clip-path="url(#sq)">
+    <rect width="1024" height="1024" fill="url(#bg)"/>
+    <circle cx="770" cy="250" r="330" fill="url(#sun)" opacity=".55"/>
+    <circle cx="770" cy="250" r="95" fill="#ffd38a" opacity=".9"/>
+    <g fill="#fff" opacity=".75">
+      <circle cx="120" cy="120" r="3"/><circle cx="230" cy="70" r="2"/><circle cx="380" cy="140" r="2.5"/><circle cx="90" cy="300" r="2"/>
+      <circle cx="520" cy="80" r="2"/><circle cx="300" cy="230" r="1.8"/><circle cx="950" cy="120" r="2"/><circle cx="170" cy="200" r="1.5"/>
+    </g>
+    <!-- skyline -->
+    <g fill="#08232a" opacity=".95">
+      <path d="M0 470 L0 380 L60 380 L60 340 L110 340 L110 400 L160 400 L160 300 L215 300 L215 410 L270 410 L270 360 L320 360 L320 430 L700 430 L700 350 L745 350 L745 300 L790 300 L790 380 L850 380 L850 330 L905 330 L905 400 L960 400 L960 360 L1024 360 L1024 470 Z"/>
+    </g>
+    <g fill="#ffd38a" opacity=".55">
+      <rect x="175" y="320" width="10" height="12"/><rect x="195" y="345" width="10" height="12"/><rect x="755" y="320" width="10" height="12"/><rect x="865" y="350" width="10" height="12"/>
+    </g>
+    <!-- road -->
+    <path d="M-60 700 Q 512 470 1084 600 L1084 1100 L-60 1100 Z" fill="#0a1d22"/>
+    <path d="M-60 640 Q 512 410 1084 540" fill="none" stroke="#1a3c44" stroke-width="10"/>
+    <path d="M-40 760 Q 512 540 1064 660" fill="none" stroke="#ffcf5c" stroke-width="12" stroke-dasharray="70 46" opacity=".9"/>
+    <!-- van -->
+    <g transform="translate(512 455) scale(1.08) translate(-525 -455)">
+      <ellipse cx="520" cy="560" rx="330" ry="28" fill="#000" opacity=".45"/>
+      <path d="M800 470 L1024 420 L1024 560 Z" fill="url(#beam)" opacity=".7"/>
+      <g stroke="#ffcf5c" stroke-width="9" stroke-linecap="round" opacity=".8">
+        <line x1="120" y1="400" x2="200" y2="400"/><line x1="90" y1="440" x2="190" y2="440"/><line x1="130" y1="480" x2="195" y2="480"/>
+      </g>
+      <path d="M232 535 L232 372 Q232 330 274 330 L640 330 Q690 330 722 362 L792 438 Q808 455 808 480 L808 512 Q808 535 785 535 Z" fill="url(#body)" stroke="#d9c9a8" stroke-width="3"/>
+      <rect x="258" y="352" width="78" height="66" rx="10" fill="url(#glass)"/>
+      <rect x="350" y="352" width="78" height="66" rx="10" fill="url(#glass)"/>
+      <rect x="442" y="352" width="78" height="66" rx="10" fill="url(#glass)"/>
+      <rect x="534" y="352" width="78" height="66" rx="10" fill="url(#glass)"/>
+      <path d="M628 352 L676 352 Q694 352 708 368 L752 418 L628 418 Z" fill="url(#glass)"/>
+      <path d="M270 360 L300 360 L270 400 Z" fill="#fff" opacity=".18"/>
+      <rect x="232" y="440" width="576" height="20" fill="#ff7a45"/>
+      <rect x="232" y="462" width="576" height="8" fill="#3fc1c9"/>
+      <rect x="560" y="430" width="4" height="100" fill="#d9c9a8"/>
+      <circle cx="795" cy="485" r="11" fill="#fff6c8"/>
+      <rect x="226" y="482" width="14" height="22" rx="3" fill="#ff4d5e"/>
+      <g><circle cx="345" cy="535" r="52" fill="#0b1417"/><circle cx="345" cy="535" r="24" fill="#c9d3d6"/><circle cx="345" cy="535" r="8" fill="#0b1417"/></g>
+      <g><circle cx="690" cy="535" r="52" fill="#0b1417"/><circle cx="690" cy="535" r="24" fill="#c9d3d6"/><circle cx="690" cy="535" r="8" fill="#0b1417"/></g>
+    </g>
+    <!-- name -->
+    <g font-family="Lalezar" text-anchor="middle">
+      <text x="512" y="790" font-size="200" fill="none" stroke="#061419" stroke-width="34" stroke-linejoin="round">{NAME}</text>
+      <text x="512" y="790" font-size="200" fill="url(#gold)" stroke="#7a3b12" stroke-width="4">{NAME}</text>
+      <rect x="312" y="815" width="400" height="96" rx="48" fill="url(#rib)" stroke="#061419" stroke-width="8"/>
+      <text x="512" y="888" font-size="82" fill="#fff8ea">{SUB}</text>
+      <text x="512" y="975" font-size="46" fill="#f5cf7a" opacity=".95">{TAG}</text>
+    </g>
+  </g>
+  <rect x="6" y="6" width="1012" height="1012" rx="{R}" fill="none" stroke="#f5cf7a" stroke-opacity=".55" stroke-width="10"/>
+</svg>
