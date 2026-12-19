@@ -81,11 +81,18 @@ service cloud.firestore {
             && request.resource.data.taken.size() <= 14);
       allow delete: if can('trips') || (isDriver() && resource.data.driverId == myDrv() && resource.data.get('taken', []).size() == 0);
       allow update: if can('trips')
-        || (can('bookings') && only(['taken','seatNames']))
+        || (can('bookings') && only(['taken','seatNames','lastCx']))
         || (isDriver() && resource.data.get('driverId', '') == myDrv() && only(['live','cancelled','hidden']))
         || (ok() && only(['taken','seatNames'])
             && request.resource.data.taken.hasAll(resource.data.taken)
-            && request.resource.data.taken.size() <= 14);
+            && request.resource.data.taken.size() <= 14)
+        // الراكب بيلغي حجزه: يشيل كراسيه هو بس
+        || (ok() && only(['taken','seatNames','lastCx'])
+            && getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.lastCx)).data.uid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.lastCx)).data.status == 'cancelled'
+            && get(/databases/$(database)/documents/bookings/$(request.resource.data.lastCx)).data.status == 'active'
+            && getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.lastCx)).data.tripId == id
+            && getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.lastCx)).data.seats.toSet().hasAll(resource.data.taken.toSet().difference(request.resource.data.taken.toSet())));
     }
 
     // الحجوزات
@@ -103,6 +110,11 @@ service cloud.firestore {
         || (isDriver() && resource.data.driverId == myDrv() && only(['boarded','payStatus','arrived'])
             && (request.resource.data.payStatus == resource.data.payStatus
                 || (resource.data.payStatus == 'cash' && request.resource.data.payStatus == 'paid')))
+        // الراكب: يلغي حجزه بنفسه خلال 8 ساعات من وقت الحجز (ولسه ماركبش)
+        || (ok() && resource.data.uid == request.auth.uid && only(['status','cancelledAt'])
+            && resource.data.status == 'active' && request.resource.data.status == 'cancelled'
+            && resource.data.get('boarded', false) != true
+            && request.time < resource.data.createdAt + duration.value(8, 'h'))
         // الراكب: يقول "ركبت"
         || (ok() && resource.data.uid == request.auth.uid && only(['boarded']) && request.resource.data.boarded == true)
         || (ok() && resource.data.uid == request.auth.uid

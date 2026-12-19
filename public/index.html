@@ -462,7 +462,7 @@ function FireAPI(){
     watchBookings(cb,drv){const q=drv?db.collection('bookings').where('driverId','==',drv):db.collection('bookings').orderBy('createdAt','desc').limit(300);return q.onSnapshot(s=>cb(list(s)),bad)},
     updateBooking(i,p){return db.doc('bookings/'+i).update(p)},
     async cancelBooking(b){const tr=db.doc('trips/'+b.tripId),br=db.doc('bookings/'+b.id);
-      await db.runTransaction(async tx=>{const s=await tx.get(tr);if(s.exists){const sn={...(s.data().seatNames||{})};b.seats.forEach(n=>delete sn[n]);tx.update(tr,{taken:(s.data().taken||[]).filter(n=>!b.seats.includes(n)),seatNames:sn})}tx.update(br,{status:'cancelled'})})},
+      await db.runTransaction(async tx=>{const s=await tx.get(tr);if(s.exists){const sn={...(s.data().seatNames||{})};b.seats.forEach(n=>delete sn[n]);tx.update(tr,{taken:(s.data().taken||[]).filter(n=>!b.seats.includes(n)),seatNames:sn,lastCx:b.id})}tx.update(br,b.self?{status:'cancelled',cancelledAt:FS.serverTimestamp()}:{status:'cancelled'})})},
     watchUsers(cb){return db.collection('users').onSnapshot(s=>cb(s.docs.map(d=>({uid:d.id,...d.data()}))),bad)},
     updateUser(uid,p){return db.doc('users/'+uid).update(p)},
     addTrip(t){return db.collection('trips').add({...t,taken:[]})},
@@ -626,7 +626,7 @@ async function enter(me){
     if(hasDrv()&&autoOn())geoStart();
     st.view='a_home'}
   else if(me.role==='driver'){if(autoOn())geoStart();offs.push(api.watchBookings(b=>{st.all=b;soft()},me.driverId||'-'));st.view='d_home'}
-  else{offs.push(api.watchMine(me.uid,b=>{st.mine=b;soft();checkArrivals()}));st.view='book'}
+  else{offs.push(api.watchMine(me.uid,b=>{st.mine=b;soft();checkArrivals();cxWatch()}));st.view='book'}
   const g=new URLSearchParams(location.search).get('go');if(g&&V[g]&&!(g[0]==='a'&&!isStaff())&&!(g==='d_home'&&!hasDrv()&&me.role!=='driver')){st.view=g;history.replaceState(null,'',location.pathname)}
   render()}
 $('outBtn').onclick=async()=>{stopLive(true);st.authBusy=1;await api.logout();enter(null);st.authBusy=0};
@@ -769,10 +769,29 @@ function receipt(b){
 V.tickets=()=>{const l=[...st.mine].sort((a,b)=>ms(b.createdAt)-ms(a.createdAt));
   return `<h2>تذاكري</h2>${notifBtn()}${l.length?'<div class="li">'+l.map((b,i)=>{const d=drvOf(b.driverId);return `<div class="it" style="animation-delay:${i*60}ms"><div class="h"><div><b>${T12(b.trip?.time)} · ${dLabel(b.trip?.date)}</b><div class="mut">${DIR[b.trip?.dir]||''} · كراسي ${esc((b.seats||[]).join('، '))}</div></div>${chipP(b)}</div>
     ${d?`<div class="mut" style="display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">${plate(d)} ${esc(d.name)}${drvPhone(d.id)?` · <a href="tel:${esc(drvPhone(d.id))}" class="ltr" style="color:var(--nile)">${esc(drvPhone(d.id))}</a> · <a class="wa" href="${wa(drvPhone(d.id))}" target="_blank" rel="noopener" style="color:#25d366">${waIc}</a>`:''}</div>`:''}
-    ${b.status==='cancelled'?'':`<div class="acts"><button class="pri" data-r="${esc(b.id)}">${b.payStatus==='pending'||b.payStatus==='rejected'?'التفاصيل':'الإيصال'}</button><button class="ghost" data-tr="${esc(b.tripId)}">العربية فين؟</button>${!b.boarded&&b.trip?.date===today()?`<button class="sand" data-ib="${esc(b.id)}">ركبت ✓</button>`:''}${b.boarded?'<span class="chip g">ركبت ✓</span>':''}</div>`}</div>`}).join('')+'</div>':'<p class="empty">لسه محجزتش. روح على "احجز".</p>'}`};
-AFTER.tickets=()=>{document.querySelectorAll('[data-ib]').forEach(x=>x.onclick=async()=>{try{await api.updateBooking(x.dataset.ib,{boarded:true});toast('رحلة سعيدة 🚐');const bb=st.mine.find(y=>y.id===x.dataset.ib);if(bb)sendPush({driverId:bb.driverId},{title:'ركب ✓',body:(bb.name||'راكب')+' ركب العربية.',tag:'brd-'+bb.id,url:'/?go=d_home'})}catch(e){toast(msg(e))}});document.querySelectorAll('[data-r]').forEach(x=>x.onclick=()=>receipt(st.mine.find(b=>b.id===x.dataset.r)));
+    ${b.status==='cancelled'?'':`<div class="acts"><button class="pri" data-r="${esc(b.id)}">${b.payStatus==='pending'||b.payStatus==='rejected'?'التفاصيل':'الإيصال'}</button><button class="ghost" data-tr="${esc(b.tripId)}">العربية فين؟</button>${!b.boarded&&b.trip?.date===today()?`<button class="sand" data-ib="${esc(b.id)}">ركبت ✓</button>`:''}${b.boarded?'<span class="chip g">ركبت ✓</span>':''}</div>${cxRow(b)}`}</div>`}).join('')+'</div>':'<p class="empty">لسه محجزتش. روح على "احجز".</p>'}`};
+AFTER.tickets=()=>{document.querySelectorAll('[data-pc]').forEach(x=>x.onclick=()=>selfCancel(st.mine.find(y=>y.id===x.dataset.pc)));document.querySelectorAll('[data-ib]').forEach(x=>x.onclick=async()=>{try{await api.updateBooking(x.dataset.ib,{boarded:true});toast('رحلة سعيدة 🚐');const bb=st.mine.find(y=>y.id===x.dataset.ib);if(bb)sendPush({driverId:bb.driverId},{title:'ركب ✓',body:(bb.name||'راكب')+' ركب العربية.',tag:'brd-'+bb.id,url:'/?go=d_home'})}catch(e){toast(msg(e))}});document.querySelectorAll('[data-r]').forEach(x=>x.onclick=()=>receipt(st.mine.find(b=>b.id===x.dataset.r)));
   document.querySelectorAll('[data-tr]').forEach(x=>x.onclick=()=>{st.track=x.dataset.tr;go('track')})};
 
+
+/* ========= إلغاء الراكب لحجزه (خلال 8 ساعات من الحجز) ========= */
+const CXH=8,pastB=b=>!!b.trip&&(b.trip.date<today()||past(b.trip)),cxEnd=b=>ms(b.createdAt)+CXH*3600e3,cxOk=b=>b.status==='active'&&!b.boarded&&Date.now()<cxEnd(b)&&!pastB(b);
+const hhmm=t=>{const d=new Date(t);return T12(String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'))};
+function cxRow(b){if(b.status!=='active'||b.boarded||pastB(b))return '';
+  if(cxOk(b)){const left=(cxEnd(b)-Date.now())/60000;return `<div class="acts" style="margin-top:6px;align-items:center"><button class="red" data-pc="${esc(b.id)}">إلغاء الحجز</button><span class="mut" style="font-size:.85em">متاح لحد ${hhmm(cxEnd(b))} (فاضل ${left<60?Math.max(1,Math.floor(left))+' دقيقة':Math.floor(left/60)+' س '+Math.floor(left%60)+' د'})</span></div>`}
+  return `<div class="mut" style="margin-top:6px;font-size:.85em">🔒 مينفعش تلغي الحجز ده، عدّى ${CXH} ساعات على الحجز. لو محتاج حاجة كلّم السواق.</div>`}
+async function note(title,body,tag){toast(body);try{const r=await navigator.serviceWorker?.getRegistration();if(r&&window.Notification&&Notification.permission==='granted')r.showNotification(title,{body,tag,icon:'/img/am3-192.png',badge:'/img/am3-192.png',dir:'rtl',lang:'ar'})}catch(e){}}
+function selfCancel(b){if(!b)return;
+  if(!cxOk(b)){note('مينفعش تلغي الحجز','عدّى '+CXH+' ساعات على حجزك، فمينفعش تلغيه دلوقتي. كلّم السواق لو محتاج حاجة.','cx-'+b.id);render();return}
+  open(`<h2>تلغي حجزك؟</h2><p class="mut">كراسي ${esc((b.seats||[]).join('، '))} · ${T12(b.trip?.time)} ${dLabel(b.trip?.date)}</p>${b.payStatus==='paid'?'<p class="mut">إنت دافع تحويل، كلّم الأدمن عشان ترجيع الفلوس.</p>':''}<button class="red w" id="pcY">أيوه ألغي الحجز</button>`,()=>$('pcY').onclick=async()=>{
+    if(!cxOk(b)){close();return selfCancel(b)}
+    try{await api.cancelBooking({...b,self:1});close();toast('اتلغى الحجز');sendPush({driverId:b.driverId},{title:'حجز اتلغى ✕',body:(b.name||'راكب')+' لغى حجز كراسي '+(b.seats||[]).join('، ')+' ('+T12(b.trip?.time)+').',tag:'pcx-'+b.id,url:'/?go=d_home'})}
+    catch(e){if(/permission/.test(String(e?.code||e?.message))){close();note('مينفعش تلغي الحجز','وقت إلغاء الحجز خلص ('+CXH+' ساعات من وقت الحجز).','cx-'+b.id)}else toast(msg(e))}})}
+/* تنبيه لما وقت الإلغاء يخلص والتطبيق مفتوح، أو أول ما يفتحه بعدها (مرة واحدة) */
+const cxT={};function cxWatch(){(st.mine||[]).forEach(b=>{if(b.status!=='active'||b.boarded||pastB(b)||!b.createdAt)return;const k='mb-cxn-'+b.id,end=cxEnd(b),left=end-Date.now();
+  let seen=0;try{seen=localStorage.getItem(k)}catch(e){}if(seen)return;
+  const fire=()=>{try{localStorage.setItem(k,1)}catch(e){}note('وقت إلغاء الحجز خلص ⏰','حجزك '+T12(b.trip?.time)+' '+dLabel(b.trip?.date)+' مبقاش ينفع يتلغي. رحلة سعيدة 🚐','cxe-'+b.id);if(st.view==='tickets')render()};
+  if(left<=0){if(-left<3*864e5)fire();else try{localStorage.setItem(k,1)}catch(e){}}else if(!cxT[b.id]&&left<864e5)cxT[b.id]=setTimeout(()=>{delete cxT[b.id];fire()},left+1000)})}
 /* ========= تتبع العربية ========= */
 const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'دلوقتي':m<60?`من ${m} دقيقة`:'من أكتر من ساعة'};
 const mins=m=>m<1?'أقل من دقيقة':m<60?Math.round(m)+' دقيقة':Math.floor(m/60)+' س '+Math.round(m%60)+' د';
