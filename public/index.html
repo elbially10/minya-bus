@@ -199,6 +199,7 @@ nav em{position:absolute;top:5px;inset-inline-end:20%;background:var(--red);colo
 .map .leaflet-control-attribution{font-size:9px;background:rgba(255,255,255,.7);padding:0 6px;border-radius:6px 0 0 0;color:#555}.map .leaflet-control-attribution a{color:#555}
 .map .leaflet-control-zoom{border:0!important;box-shadow:0 2px 10px rgba(0,0,0,.25)!important;border-radius:12px!important;overflow:hidden}
 .map .leaflet-control-zoom a{width:38px!important;height:38px!important;line-height:38px!important;font-size:20px!important;color:#111!important;background:#fff!important}
+.ppk{position:relative}.ppk i{position:absolute;width:14px;height:14px;left:-7px;top:-7px;border-radius:50%;background:#ff7a45;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}.ppk span{position:absolute;bottom:9px;left:0;transform:translateX(-50%);white-space:nowrap;font:600 11px 'IBM Plex Sans Arabic',sans-serif;background:#fff;color:#202124;padding:1px 6px;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.25)}.zl .ppk span{display:none}
 .carmk{transition:none}.carmk .halo{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(17,17,17,.12);animation:halo 2s ease-out infinite}
 .carmk .car{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;transition:transform .9s linear;filter:drop-shadow(0 3px 5px rgba(0,0,0,.35))}
 @keyframes halo{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.4);opacity:0}}
@@ -506,6 +507,8 @@ async function makeMap(el,opt={}){
   L.polyline(P,{color:'#fff',weight:10,opacity:1,lineCap:'round',lineJoin:'round'}).addTo(m);const line=L.polyline(P,{color:'#111',weight:5,lineCap:'round',lineJoin:'round'}).addTo(m);
   m.fitBounds(line.getBounds(),{padding:[30,30]});
   ROUTE.forEach((r,i)=>L.marker([r[0],r[1]],{interactive:false,icon:L.divIcon({className:'',html:`<div class="mk${i===0||i===ROUTE.length-1?' end':''}"><i></i><span>${r[2]}</span></div>`,iconSize:[0,0]})}).addTo(m));
+  const ptL=L.layerGroup().addTo(m),drawPts=()=>{ptL.clearLayers();(st.points||[]).filter(p=>p.lat&&p.lng).forEach(p=>L.marker([p.lat,p.lng],{interactive:false,icon:L.divIcon({className:'',html:`<div class="ppk"><i></i><span>${esc(p.name)}</span></div>`,iconSize:[0,0]})}).addTo(ptL))};drawPts();
+  const zl=()=>m.getContainer().classList.toggle('zl',m.getZoom()<12);m.on('zoomend',zl);zl();
   let van=null,pk=null,tr=null,fol=true,last=null;
   let anim=0,cur=null,rot=0;
   const brg=(a,b)=>{const r=Math.PI/180,y=Math.sin((b[1]-a[1])*r)*Math.cos(b[0]*r),x=Math.cos(a[0]*r)*Math.sin(b[0]*r)-Math.sin(a[0]*r)*Math.cos(b[0]*r)*Math.cos((b[1]-a[1])*r);return (Math.atan2(y,x)/r+360)%360};
@@ -518,7 +521,7 @@ async function makeMap(el,opt={}){
       if(fol&&m.getZoom()<14)m.setView(from,15);anim=requestAnimationFrame(step)},
     trail(pts){const ll=(pts||[]).map(p=>[p.a,p.o]);tr?tr.setLatLngs(ll):tr=L.polyline(ll,{color:'#9aa0a6',weight:5,opacity:.85,lineCap:'round'}).addTo(m)},
     pick(lat,lng){pk?pk.setLatLng([lat,lng]):pk=L.marker([lat,lng],{icon:L.divIcon({className:'',html:'<div class="pin pk"></div>',iconSize:[22,22],iconAnchor:[11,11]})}).addTo(m)},
-    focus(lat,lng,z=14){m.setView([lat,lng],z)},follow(v){fol=v;if(v&&last)m.setView(last,Math.max(m.getZoom(),13))},fit(){fol=false;m.fitBounds(line.getBounds(),{padding:[30,30]})}};
+    focus(lat,lng,z=14){m.setView([lat,lng],z)},points:drawPts,follow(v){fol=v;if(v&&last)m.setView(last,Math.max(m.getZoom(),13))},fit(){fol=false;m.fitBounds(line.getBounds(),{padding:[30,30]})}};
   m.on('dragstart',()=>{fol=false;opt.onFollow?.(false)});
   if(opt.onPick)m.on('click',e=>{o.pick(e.latlng.lat,e.latlng.lng);opt.onPick(e.latlng.lat,e.latlng.lng)});
   setTimeout(()=>m.invalidateSize(),250);return o}
@@ -813,6 +816,8 @@ function onFix(p){
   const hd=p.hd!=null&&!isNaN(p.hd)?p.hd:trk.prev?brg(trk.prev.lat,trk.prev.lng,p.lat,p.lng):0;trk.prev=p;
   trk.path.push({a:+p.lat.toFixed(5),o:+p.lng.toFixed(5)});if(trk.path.length>80)trk.path.shift();
   const id=trk.id;api.setLive(id,{lat:p.lat,lng:p.lng,at:now,spd:p.spd??null,hd,path:trk.path}).catch(x=>toast(msg(x)));
+  (st.all||[]).forEach(b=>{if(b.tripId!==id||b.status!=='active'||b.arrived||b.boarded||trk.arr?.has(b.id))return;const pp=b.pickup?.lat?b.pickup:(st.points||[]).find(x=>x.id===b.point?.id&&x.lat);
+    if(pp&&hav(p.lat,p.lng,pp.lat,pp.lng)<.35){(trk.arr||=new Set).add(b.id);api.updateBooking(b.id,{arrived:Date.now()}).then(()=>toast('🔔 اتبعت تنبيه لـ '+b.name),()=>trk.arr.delete(b.id))}});
   const t=st.trips.find(x=>x.id===id),E=t?.dir==='back'?ROUTE[0]:ROUTE[ROUTE.length-1];
   if(t&&hav(p.lat,p.lng,E[0],E[1])<.4){toast('وصلت ✓ اللايف لوكيشن وقف لوحده');endLive()}}
 async function goLive(t,manual){if(!t)return;if(t.v)try{await api.ensureTrip(t)}catch(x){return toast(msg(x))}
@@ -986,10 +991,18 @@ V.a_pts=()=>{const e=(st.points||[]).find(p=>p.id===st.editPt)||{};
   return `${back}<form class="gl" id="pf"><h3>${e.id?'تعديل مكان':'إضافة مكان ركوب'}</h3>
   <label for="pN">اسم المكان</label><input id="pN" required value="${esc(e.name)}" placeholder="مثلاً: مدخل دكرنس">
   <div class="f2"><div><label for="pP">سعر الكرسي من هنا (ج)</label><input id="pP" type="number" min="1" required value="${esc(e.price)}"></div><div><label for="pC">سعر العربية كلها من هنا (اختياري)</label><input id="pC" type="number" min="1" value="${esc(e.car||'')}" placeholder="لو فاضي = سعر الكرسي × عدد الكراسي"></div><div><label for="pD">الاتجاه</label><select id="pD"><option value="go" ${e.dir!=='back'?'selected':''}>رايح السلام</option><option value="back" ${e.dir==='back'?'selected':''}>راجع منية النصر</option></select></div></div>
+  <label style="margin-top:12px">مكانه على الخريطة <span class="mut">(عشان الراكب يجيله تنبيه أول ما العربية توصل)</span></label>
+  <div class="map" id="pMap" style="height:230px"></div>
+  <div class="acts"><button type="button" class="ghost" id="pMe">📍 أنا واقف فيه دلوقتي</button><span class="mut" id="pLL">${e.lat?'✓ متحدد':'لسه مش متحدد — دوس على الخريطة'}</span></div>
+  <label for="pG">أو حط لينك جوجل ماب / الإحداثيات</label><input id="pG" class="ltr" placeholder="30.9416, 31.2930 أو https://www.google.com/maps/@30.94,31.29,17z">
   <div class="acts"><button class="pri">${e.id?'حفظ التعديل':'إضافة'}</button>${e.id?'<button type="button" class="ghost" id="pX">إلغاء</button>':''}</div></form>
-  ${['go','back'].map(d=>`<h2 style="margin-top:22px">${DIR[d]}</h2><div class="li">${ptsFor(d).map(p=>`<div class="it"><div class="h"><b>${esc(p.name)}</b><span><span class="chip y">${esc(p.price)} ج للكرسي</span>${p.car?` <span class="chip o">🚐 ${esc(p.car)} ج العربية</span>`:''}</span></div><div class="acts"><button class="ghost" data-pe="${esc(p.id)}">تعديل</button><button class="ghost" data-px="${esc(p.id)}">حذف</button></div></div>`).join('')||'<p class="mut">مفيش أماكن. الراكب هيدفع سعر الرحلة.</p>'}</div>`).join('')}`};
-AFTER.a_pts=()=>{AFTER.a_home();
-  $('pf').onsubmit=async e=>{e.preventDefault();const x={name:$('pN').value.trim(),price:+$('pP').value,car:+$('pC').value||0,dir:$('pD').value};if(st.editPt)x.id=st.editPt;try{await api.savePoint(x);st.editPt=null;toast('اتحفظ ✓');render()}catch(y){toast(msg(y))}};
+  ${['go','back'].map(d=>`<h2 style="margin-top:22px">${DIR[d]}</h2><div class="li">${ptsFor(d).map(p=>`<div class="it"><div class="h"><b>${esc(p.name)}</b><span><span class="chip y">${esc(p.price)} ج للكرسي</span>${p.car?` <span class="chip o">🚐 ${esc(p.car)} ج العربية</span>`:''} ${p.lat?'<span class="chip g">📍</span>':'<span class="chip r">📍 مش متحدد</span>'}</span></div><div class="acts"><button class="ghost" data-pe="${esc(p.id)}">تعديل</button><button class="ghost" data-px="${esc(p.id)}">حذف</button></div></div>`).join('')||'<p class="mut">مفيش أماكن. الراكب هيدفع سعر الرحلة.</p>'}</div>`).join('')}`};
+AFTER.a_pts=()=>{AFTER.a_home();const e0=(st.points||[]).find(p=>p.id===st.editPt)||{};let LL=e0.lat?{lat:e0.lat,lng:e0.lng}:null,pm=null;
+  const setLL=(lat,lng,f)=>{LL={lat:+(+lat).toFixed(6),lng:+(+lng).toFixed(6)};$('pLL').textContent='✓ متحدد';pm?.pick(LL.lat,LL.lng);if(f)pm?.focus(LL.lat,LL.lng,16)};
+  makeMap($('pMap'),{onPick:(a,o)=>setLL(a,o)}).then(m=>{pm=m;if(LL){m.pick(LL.lat,LL.lng);m.focus(LL.lat,LL.lng,15)}});
+  $('pMe').onclick=()=>navigator.geolocation?.getCurrentPosition(q=>setLL(q.coords.latitude,q.coords.longitude,1),()=>toast('فعّل اللوكيشن'),{enableHighAccuracy:true});
+  $('pG').oninput=()=>{const v=$('pG').value,m=v.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||v.match(/[?&](?:q|ll|query|destination)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/)||v.match(/^\s*(-?\d{1,2}\.\d+)\s*[, ]\s*(-?\d{1,3}\.\d+)\s*$/);if(m)setLL(m[1],m[2],1);else if(/goo\.gl|maps\.app/.test(v))toast('اللينك المختصر مينفعش، افتحه وانسخ الإحداثيات أو دوس على الخريطة')};
+  $('pf').onsubmit=async e=>{e.preventDefault();const x={name:$('pN').value.trim(),price:+$('pP').value,car:+$('pC').value||0,dir:$('pD').value,...(LL||{})};if(st.editPt)x.id=st.editPt;try{await api.savePoint(x);st.editPt=null;toast('اتحفظ ✓');render()}catch(y){toast(msg(y))}};
   const px=$('pX');if(px)px.onclick=()=>{st.editPt=null;render()};
   document.querySelectorAll('[data-pe]').forEach(b=>b.onclick=()=>{st.editPt=b.dataset.pe;render();scrollTo({top:0,behavior:'smooth'})});
   document.querySelectorAll('[data-px]').forEach(b=>b.onclick=async()=>{try{await api.delPoint(b.dataset.px);toast('اتحذف')}catch(x){toast(msg(x))}})};
@@ -1061,7 +1074,7 @@ const notifBtn=()=>('Notification' in window&&Notification.permission==='default
 document.addEventListener('click',e=>{if(e.target.id==='ntf')try{Notification.requestPermission().then(()=>render())}catch(x){}});
 function checkArrivals(){if(st.me?.role!=='passenger')return;let hit=null;
   for(const b of st.mine){if(b.status!=='active'||b.boarded||b.trip?.date!==today())continue;const t=st.trips.find(x=>x.id===b.tripId),l=t?.live;
-    const near=b.pickup?.lat&&l?.lat&&Date.now()-l.at<5*60000&&hav(b.pickup.lat,b.pickup.lng,l.lat,l.lng)<.35;
+    const pp=b.pickup?.lat?b.pickup:(st.points||[]).find(x=>x.id===b.point?.id&&x.lat),near=pp&&l?.lat&&Date.now()-l.at<5*60000&&hav(pp.lat,pp.lng,l.lat,l.lng)<.35;
     if((b.arrived||near)&&!(snooze[b.id]>Date.now())){hit=b;break}}
   let el=$('arrv');
   if(!hit){if(el)el.remove();return}
