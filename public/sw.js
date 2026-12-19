@@ -1,6 +1,6 @@
 // Service worker: الصفحة بتتجاب من السيرفر الأول (علشان التعديلات تظهر على طول)،
 // ولو مفيش نت بيفتح آخر نسخة محفوظة.
-const C='mb-v1';
+const C='mb-v2';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/icons/icon-192.png'])).catch(()=>{}));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);
@@ -8,3 +8,9 @@ self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);
   if(r.mode==='navigate'||u.pathname==='/'||u.pathname.endsWith('.html')){
     e.respondWith(fetch(r).then(res=>{const cp=res.clone();caches.open(C).then(c=>c.put('/',cp));return res}).catch(()=>caches.match('/')));return}
   e.respondWith(caches.match(r).then(m=>m||fetch(r).then(res=>{const cp=res.clone();caches.open(C).then(c=>c.put(r,cp));return res})))});
+
+// الإشعارات: بتظهر حتى لو الموقع مقفول
+self.addEventListener('push',e=>{let d={};try{d=e.data.json()}catch(x){d={title:'أبو ملك للرحلات',body:e.data?e.data.text():''}}
+  e.waitUntil(self.registration.showNotification(d.title||'أبو ملك للرحلات',{body:d.body||'',tag:d.tag,renotify:!!d.tag,icon:'/icons/icon-192.png',badge:'/icons/icon-192.png',dir:'rtl',lang:'ar',vibrate:d.vib?[300,120,300,120,500]:[200],requireInteraction:!!d.vib,data:{url:d.url||'/'}}))});
+self.addEventListener('notificationclick',e=>{e.notification.close();const u=new URL(e.notification.data&&e.notification.data.url||'/',location.origin).href;
+  e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(l=>{for(const c of l){if(c.url.startsWith(location.origin)){c.navigate(u).catch(()=>{});return c.focus()}}return clients.openWindow(u)}))});

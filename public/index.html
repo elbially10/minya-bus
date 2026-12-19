@@ -302,6 +302,7 @@ nav em{position:absolute;top:5px;inset-inline-end:20%;background:var(--red);colo
 /* ========= الإعدادات: حط بيانات مشروع Firebase هنا. لو فاضية يشتغل كنسخة تجريبية ========= */
 const firebaseConfig={apiKey:"",authDomain:"",projectId:"",appId:""};
 const DEMO=!firebaseConfig.apiKey;
+const VAPID="";
 
 const SEATS=14;const KIND={micro:'ميكروباص',car:'ملاكي'};
 const capOf=t=>(st.drivers.find(d=>d.id===t?.driverId)?.kind==='car')?4:14;
@@ -405,6 +406,7 @@ function DemoAPI(){
     async delTrip(i){S.trips=S.trips.filter(t=>t.id!==i);emit()},
     async delBookings(ids){S.bookings=S.bookings.filter(b=>!ids.includes(b.id));emit()},
     async setTripDriver(i,d){S.trips.find(t=>t.id===i).driverId=d;S.bookings.filter(b=>b.tripId===i).forEach(b=>b.driverId=d);emit()},
+    async savePush(){},
     async setLive(i,live){const t=S.trips.find(x=>x.id===i);if(t){t.live=live;emit()}},
     watchDrivers(cb){return sub(()=>cb(cp(S.drivers)))},
     watchDriverPhones(cb){return sub(()=>cb(cp(S.dpriv||{})))},
@@ -462,6 +464,7 @@ function FireAPI(){
     async delBookings(ids){for(let i=0;i<ids.length;i+=400){const w=db.batch();ids.slice(i,i+400).forEach(x=>w.delete(db.doc('bookings/'+x)));await w.commit()}},
     async setTripDriver(i,d){const bs=await db.collection('bookings').where('tripId','==',i).get(),w=db.batch();w.update(db.doc('trips/'+i),{driverId:d});bs.docs.forEach(x=>w.update(x.ref,{driverId:d}));await w.commit()},
     setLive(i,live){return db.doc('trips/'+i).update({live})},
+    savePush(uid,sub){return db.doc('pushSubs/'+uid).set({subs:FS.arrayUnion(sub),at:FS.serverTimestamp()},{merge:true})},
     watchDrivers(cb){return db.collection('drivers').onSnapshot(s=>cb(list(s)),bad)},
     watchDriverPhones(cb){return db.collection('driversPriv').onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());cb(m)},bad)},
     async saveDriver(x){const {id,phone,...r}=x;const ref=id?db.doc('drivers/'+id):db.collection('drivers').doc(),w=db.batch();w.set(ref,{...r,phone:FS.delete()},{merge:true});if(phone!==undefined)w.set(db.doc('driversPriv/'+ref.id),{phone},{merge:true});await w.commit();return ref.id},
@@ -602,7 +605,7 @@ async function enter(me){
   $('hello').textContent=me?('أهلاً '+me.name+(me.role!=='passenger'?' · '+roleLabel(me):'')):'منية النصر ⇄ موقف السلام';
   $('scene').classList.toggle('sm',!!me&&me.status==='approved');
   if(!me){st.view='auth';st.authTab='login';return render()}
-  offs.push(api.watchMe(me.uid,u=>{if(u&&sig(u)!==sig(st.me)){toast('صلاحياتك اتغيرت');enter(u)}}));
+  offs.push(api.watchMe(me.uid,u=>{if(u&&sig(u)!==sig(st.me)){toast('صلاحياتك اتغيرت');enter(u)}}));setTimeout(pushSub,1500);
   if(me.status!=='approved'){st.view='pending';return render()}
   offs.push(api.watchTrips(onTrips),api.watchSchedules(s=>{st.scheds=s;soft()}),api.watchPoints(p=>{st.points=p;soft()}),api.watchSettings(s=>{st.set=s;soft()}),api.watchDrivers(d=>{st.drivers=d;soft()}));
   offs.push(api.watchDriverPhones(m=>{st.dph=m;soft()}));
@@ -614,6 +617,7 @@ async function enter(me){
     st.view='a_home'}
   else if(me.role==='driver'){if(autoOn())geoStart();offs.push(api.watchBookings(b=>{st.all=b;soft()},me.driverId||'-'));st.view='d_home'}
   else{offs.push(api.watchMine(me.uid,b=>{st.mine=b;soft();checkArrivals()}));st.view='book'}
+  const g=new URLSearchParams(location.search).get('go');if(g&&V[g]&&!(g[0]==='a'&&!isStaff())&&!(g==='d_home'&&!hasDrv()&&me.role!=='driver')){st.view=g;history.replaceState(null,'',location.pathname)}
   render()}
 $('outBtn').onclick=async()=>{stopLive(true);st.authBusy=1;await api.logout();enter(null);st.authBusy=0};
 
@@ -655,7 +659,7 @@ V.pending=()=>{const r=st.me.status==='rejected';return `<div class="auth gl" st
   <h2 style="margin-top:14px">${r?'الحساب ده موقوف':'حسابك مستني موافقة الأدمن'}</h2>
   <p class="mut">${r?'كلّم السواق أو الأدمن لو في حاجة غلط.':'أول ما الأدمن يوافق هتدخل على طول، وهتحس بيها هنا من غير ما تعمل حاجة.'}</p>
   <p class="ltr" style="font-weight:700">${esc(st.me.phone)}</p>
-  ${r?'':'<button class="ghost w" id="rf">اتأكد دلوقتي</button>'}</div>`};
+  ${r?'':'<button class="ghost w" id="rf">اتأكد دلوقتي</button>'}</div>${r?"":notifBtn()}`};
 AFTER.pending=()=>{const b=$('rf');if(b)b.onclick=async()=>{const me=await api.refresh();if(me?.status==='approved'){toast('تمت الموافقة ✓');enter(me)}else toast('لسه مستني الموافقة')}};
 
 const sortT=a=>[...a].sort((x,y)=>(x.date+x.time).localeCompare(y.date+y.time));
@@ -898,7 +902,7 @@ function bindTripMgr(staff){
 V.d_home=()=>{const d=drvOf(st.me.driverId);if(!d)return `<p class="empty">حسابك لسه مش مربوط بعربية. كلّم السوبر أدمن.</p>`;
   const td=allTrips().filter(t=>t.driverId===st.me.driverId&&t.date===today()&&!t.cancelled);
   return `${drvCard(d)}<div class="kp"><div style="--c:var(--nile)"><b data-count="${td.length}">0</b><span>رحلات النهارده</span></div><div style="--c:var(--sand)"><b data-count="${td.reduce((a,t)=>a+(t.taken||[]).length,0)}">0</b><span>كراسي محجوزة</span></div><div><b data-count="${st.all.filter(b=>b.payStatus==='cash'&&b.status==='active').reduce((a,b)=>a+b.total,0)}">0</b><span>كاش مطلوب تحصيله (ج)</span></div></div>
-  ${liveCard()}${tripMgr(false)}`};
+  ${notifBtn()}${liveCard()}${tripMgr(false)}`};
 AFTER.d_home=()=>{bindTripMgr(false);bindLiveCard()};
 
 /* ========= الأدمن: الرئيسية ========= */
@@ -1070,8 +1074,17 @@ AFTER.a_set=()=>{AFTER.a_home();$('sf').onsubmit=async e=>{e.preventDefault();tr
 
 /* ========= إشعار وصول العربية للراكب ========= */
 const notified=new Set(),snooze={};
-const notifBtn=()=>('Notification' in window&&Notification.permission==='default')?'<div class="acts"><button class="ghost" id="ntf">🔔 فعّل إشعار وصول العربية</button></div>':'';
-document.addEventListener('click',e=>{if(e.target.id==='ntf')try{Notification.requestPermission().then(()=>render())}catch(x){}});
+const isIOSd=/iphone|ipad|ipod/i.test(navigator.userAgent);
+const notifBtn=()=>{if(!('Notification' in window))return isIOSd&&!standalone()?'<p class="mut" style="margin:8px 0">📲 عشان توصلك إشعارات على الآيفون: ثبّت التطبيق الأول (مشاركة ← إضافة إلى الشاشة الرئيسية) وافتحه من الأيقونة.</p>':'';
+  if(Notification.permission==='default')return `<div class="acts"><button class="pri" id="ntf">🔔 فعّل الإشعارات</button><span class="mut">عشان يوصلك "العربية وصلت" حتى والموبايل مقفول</span></div>`;
+  if(Notification.permission==='denied')return '<p class="mut" style="margin:8px 0">🔕 الإشعارات مقفولة. افتحها من إعدادات المتصفح للموقع ده.</p>';return ''};
+const b64u=v=>{const p='='.repeat((4-v.length%4)%4),r=atob((v+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
+async function pushSub(){try{if(DEMO||!VAPID||!st.me||!('PushManager' in window)||Notification.permission!=='granted')return;
+  const reg=await navigator.serviceWorker.ready;let sb=await reg.pushManager.getSubscription();
+  if(!sb)sb=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});
+  const j=sb.toJSON(),k='mb-push-'+st.me.uid;if(localStorage.getItem(k)===j.endpoint)return;
+  await api.savePush(st.me.uid,{endpoint:j.endpoint,keys:j.keys});localStorage.setItem(k,j.endpoint)}catch(e){console.warn('push',e)}}
+document.addEventListener('click',e=>{if(e.target.id==='ntf')try{Notification.requestPermission().then(r=>{if(r==='granted'){pushSub();toast('الإشعارات اشتغلت ✓')}render()})}catch(x){}});
 function checkArrivals(){if(st.me?.role!=='passenger')return;let hit=null;
   for(const b of st.mine){if(b.status!=='active'||b.boarded||b.trip?.date!==today())continue;const t=st.trips.find(x=>x.id===b.tripId),l=t?.live;
     const pp=b.pickup?.lat?b.pickup:(st.points||[]).find(x=>x.id===b.point?.id&&x.lat),near=pp&&l?.lat&&Date.now()-l.at<5*60000&&hav(pp.lat,pp.lng,l.lat,l.lng)<.35;

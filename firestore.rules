@@ -26,6 +26,11 @@ service cloud.firestore {
       allow delete: if isSuper() && uid != request.auth.uid;
     }
 
+    // أجهزة الإشعارات بتاعة كل حساب (السيرفر بس اللي بيقراها ويبعت)
+    match /pushSubs/{uid} {
+      allow read, create, update: if signed() && request.auth.uid == uid;
+    }
+
     // السواقين والعربيات
     match /drivers/{id} {
       allow read: if ok();
