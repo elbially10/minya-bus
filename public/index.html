@@ -302,7 +302,7 @@ nav em{position:absolute;top:5px;inset-inline-end:20%;background:var(--red);colo
 /* ========= الإعدادات: حط بيانات مشروع Firebase هنا. لو فاضية يشتغل كنسخة تجريبية ========= */
 const firebaseConfig={apiKey:"",authDomain:"",projectId:"",appId:""};
 const DEMO=!firebaseConfig.apiKey;
-const PUSH="";// رابط سيرفر الإشعارات (Deno Deploy)
+const PUSH="";// رابط سيرفر توصيل الإشعارات (Cloudflare Workers)
 
 const SEATS=14;const KIND={micro:'ميكروباص',car:'ملاكي'};
 const capOf=t=>(st.drivers.find(d=>d.id===t?.driverId)?.kind==='car')?4:14;
@@ -406,7 +406,7 @@ function DemoAPI(){
     async delTrip(i){S.trips=S.trips.filter(t=>t.id!==i);emit()},
     async delBookings(ids){S.bookings=S.bookings.filter(b=>!ids.includes(b.id));emit()},
     async setTripDriver(i,d){S.trips.find(t=>t.id===i).driverId=d;S.bookings.filter(b=>b.tripId===i).forEach(b=>b.driverId=d);emit()},
-    async savePush(){},async getSubs(){return []},async idToken(){return null},
+    async savePush(){},async getSubs(){return []},async idToken(){return null},async getVapid(){return null},async setVapid(){},
     async setLive(i,live){const t=S.trips.find(x=>x.id===i);if(t){t.live=live;emit()}},
     watchDrivers(cb){return sub(()=>cb(cp(S.drivers)))},
     watchDriverPhones(cb){return sub(()=>cb(cp(S.dpriv||{})))},
@@ -467,6 +467,8 @@ function FireAPI(){
     savePush(uid,sub,drv){const w=[db.doc('pushSubs/'+uid).set({subs:FS.arrayUnion(sub),at:FS.serverTimestamp()},{merge:true})];if(drv)w.push(db.doc('drvSubs/'+drv).set({subs:FS.arrayUnion(sub),at:FS.serverTimestamp()},{merge:true}));return Promise.all(w)},
     async getSubs(t){const d=await db.doc((t.uid?'pushSubs/'+t.uid:'drvSubs/'+t.driverId)).get();return d.exists?(d.data().subs||[]):[]},
     idToken(){return auth.currentUser?.getIdToken()},
+    async getVapid(){const d=await db.doc('settings/vapid').get();return d.exists?d.data().jwk:null},
+    setVapid(jwk){return db.doc('settings/vapid').set({jwk})},
     watchDrivers(cb){return db.collection('drivers').onSnapshot(s=>cb(list(s)),bad)},
     watchDriverPhones(cb){return db.collection('driversPriv').onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());cb(m)},bad)},
     async saveDriver(x){const {id,phone,...r}=x;const ref=id?db.doc('drivers/'+id):db.collection('drivers').doc(),w=db.batch();w.set(ref,{...r,phone:FS.delete()},{merge:true});if(phone!==undefined)w.set(db.doc('driversPriv/'+ref.id),{phone},{merge:true});await w.commit();return ref.id},
@@ -607,7 +609,7 @@ async function enter(me){
   $('hello').textContent=me?('أهلاً '+me.name+(me.role!=='passenger'?' · '+roleLabel(me):'')):'منية النصر ⇄ موقف السلام';
   $('scene').classList.toggle('sm',!!me&&me.status==='approved');
   if(!me){st.view='auth';st.authTab='login';return render()}
-  offs.push(api.watchMe(me.uid,u=>{if(u&&sig(u)!==sig(st.me)){toast('صلاحياتك اتغيرت');enter(u)}}));setTimeout(pushSub,1500);
+  offs.push(api.watchMe(me.uid,u=>{if(u&&sig(u)!==sig(st.me)){toast('صلاحياتك اتغيرت');enter(u)}}));setTimeout(()=>{initVapid();pushSub()},1500);
   if(me.status!=='approved'){st.view='pending';return render()}
   offs.push(api.watchTrips(onTrips),api.watchSchedules(s=>{st.scheds=s;soft()}),api.watchPoints(p=>{st.points=p;soft()}),api.watchSettings(s=>{st.set=s;soft()}),api.watchDrivers(d=>{st.drivers=d;soft()}));
   offs.push(api.watchDriverPhones(m=>{st.dph=m;soft()}));
@@ -1082,10 +1084,28 @@ const notifBtn=()=>{if(!('Notification' in window))return isIOSd&&!standalone()?
   if(Notification.permission==='default')return `<div class="acts"><button class="pri" id="ntf">🔔 فعّل الإشعارات</button><span class="mut">عشان يوصلك "العربية وصلت" حتى والموبايل مقفول</span></div>`;
   if(Notification.permission==='denied')return '<p class="mut" style="margin:8px 0">🔕 الإشعارات مقفولة. افتحها من إعدادات المتصفح للموقع ده.</p>';return ''};
 const b64u=v=>{const p='='.repeat((4-v.length%4)%4),r=atob((v+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
-async function vapidKey(){let k=localStorage.getItem('mb-vapid');if(!k){k=(await(await fetch(PUSH+'/key')).json()).key;localStorage.setItem('mb-vapid',k)}return k}
-async function sendPush(t,payload){try{if(DEMO||!PUSH||(!t.uid&&!t.driverId))return;const subs=await api.getSubs(t);if(!subs.length)return;const tok=await api.idToken();if(!tok)return;
-  await fetch(PUSH+'/send',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({subs,payload})})}catch(e){console.warn('send push',e)}}
-async function pushSub(){try{if(DEMO||!PUSH||!st.me||!('PushManager' in window)||Notification.permission!=='granted')return;const VAPID=await vapidKey();
+const b64e=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),te=new TextEncoder();
+const ucat=(...a)=>{const o=new Uint8Array(a.reduce((n,x)=>n+x.length,0));let i=0;for(const x of a){o.set(x,i);i+=x.length}return o};
+const hm=async(k,d)=>new Uint8Array(await crypto.subtle.sign('HMAC',await crypto.subtle.importKey('raw',k,{name:'HMAC',hash:'SHA-256'},false,['sign']),d));
+async function vapidKey(){return st.brand?.vapidPub||null}
+async function initVapid(){try{if(DEMO||st.me?.role!=='super'||st.brand?.vapidPub||initVapid.busy)return;initVapid.busy=1;if(await api.getVapid())return;
+  const kp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+  await api.setVapid(await crypto.subtle.exportKey('jwk',kp.privateKey));await api.setBrand({vapidPub:b64e(await crypto.subtle.exportKey('raw',kp.publicKey))})}catch(e){console.warn('vapid',e)}finally{initVapid.busy=0}}
+async function wpEnc(sub,text){const ua=b64u(sub.keys.p256dh),sec=b64u(sub.keys.auth);
+  const as=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']),asPub=new Uint8Array(await crypto.subtle.exportKey('raw',as.publicKey));
+  const ecdh=new Uint8Array(await crypto.subtle.deriveBits({name:'ECDH',public:await crypto.subtle.importKey('raw',ua,{name:'ECDH',namedCurve:'P-256'},false,[])},as.privateKey,256));
+  const ikm=await hm(await hm(sec,ecdh),ucat(te.encode('WebPush: info\0'),ua,asPub,new Uint8Array([1])));
+  const salt=crypto.getRandomValues(new Uint8Array(16)),prk=await hm(salt,ikm);
+  const cek=(await hm(prk,ucat(te.encode('Content-Encoding: aes128gcm\0'),new Uint8Array([1])))).slice(0,16),nonce=(await hm(prk,ucat(te.encode('Content-Encoding: nonce\0'),new Uint8Array([1])))).slice(0,12);
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:nonce},await crypto.subtle.importKey('raw',cek,'AES-GCM',false,['encrypt']),ucat(te.encode(text),new Uint8Array([2]))));
+  return ucat(salt,new Uint8Array([0,0,16,0]),new Uint8Array([asPub.length]),asPub,ct)}
+async function vjwt(ep,key){const h=b64e(te.encode(JSON.stringify({typ:'JWT',alg:'ES256'}))),p=b64e(te.encode(JSON.stringify({aud:new URL(ep).origin,exp:Math.floor(Date.now()/1000)+43200,sub:'mailto:admin@minyabus.app'})));
+  return `vapid t=${h}.${p}.${b64e(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,te.encode(h+'.'+p)))}, k=${st.brand.vapidPub}`}
+async function sendPush(t,payload){try{if(DEMO||!PUSH||!st.brand?.vapidPub||(!t.uid&&!t.driverId))return;const subs=(await api.getSubs(t)).slice(-20);if(!subs.length)return;
+  if(!sendPush.k){const j=await api.getVapid();if(!j)return;sendPush.k=await crypto.subtle.importKey('jwk',j,{name:'ECDSA',namedCurve:'P-256'},false,['sign'])}
+  const txt=JSON.stringify(payload).slice(0,2500),msgs=await Promise.all(subs.map(async x=>({endpoint:x.endpoint,auth:await vjwt(x.endpoint,sendPush.k),body:b64e(await wpEnc(x,txt))})));
+  const tok=await api.idToken();if(!tok)return;await fetch(PUSH+'/send',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({msgs})})}catch(e){console.warn('send push',e)}}
+async function pushSub(){try{if(DEMO||!PUSH||!st.me||!('PushManager' in window)||Notification.permission!=='granted')return;const VAPID=await vapidKey();if(!VAPID)return;
   const reg=await navigator.serviceWorker.ready;let sb=await reg.pushManager.getSubscription();
   if(!sb)sb=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});
   const j=sb.toJSON(),dv=st.me.driverId||'',k='mb-push-'+st.me.uid+dv;if(localStorage.getItem(k)===j.endpoint)return;
@@ -1122,7 +1142,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'&&!DEMO)try{navigat
 
 addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 applyBrand.svg=window._defLogo||$('logoBox').innerHTML;
-api.start(()=>api.watchBrand(b=>{applyBrand(b);if(['book','a_brand'].includes(st.view))soft()})).then(enter).catch(e=>{console.error(e);$('main').innerHTML='<p class="empty">مقدرناش نتصل بالسيرفر. اتأكد من الإنترنت وبيانات Firebase.</p>'});
+api.start(()=>api.watchBrand(b=>{applyBrand(b);if(b?.vapidPub&&st.me)setTimeout(pushSub,500);if(['book','a_brand'].includes(st.view))soft()})).then(enter).catch(e=>{console.error(e);$('main').innerHTML='<p class="empty">مقدرناش نتصل بالسيرفر. اتأكد من الإنترنت وبيانات Firebase.</p>'});
 }
 
 
