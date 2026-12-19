@@ -302,7 +302,7 @@ nav em{position:absolute;top:5px;inset-inline-end:20%;background:var(--red);colo
 /* ========= الإعدادات: حط بيانات مشروع Firebase هنا. لو فاضية يشتغل كنسخة تجريبية ========= */
 const firebaseConfig={apiKey:"",authDomain:"",projectId:"",appId:""};
 const DEMO=!firebaseConfig.apiKey;
-const PUSH="";// رابط سيرفر توصيل الإشعارات (Cloudflare Workers)
+const PUSH="https://minya-bus.melbialy10911.workers.dev";// رابط سيرفر توصيل الإشعارات (Cloudflare Workers)
 
 const SEATS=14;const KIND={micro:'ميكروباص',car:'ملاكي'};
 const capOf=t=>(st.drivers.find(d=>d.id===t?.driverId)?.kind==='car')?4:14;
