@@ -394,6 +394,7 @@ function DemoAPI(){
     async updateUser(uid,p){Object.assign(S.users.find(u=>u.uid===uid),p);emit()},
     async addTrip(t){S.trips.push({...t,id:id(),taken:[]});emit()},
     async delTrip(i){S.trips=S.trips.filter(t=>t.id!==i);emit()},
+    async delBookings(ids){S.bookings=S.bookings.filter(b=>!ids.includes(b.id));emit()},
     async setTripDriver(i,d){S.trips.find(t=>t.id===i).driverId=d;S.bookings.filter(b=>b.tripId===i).forEach(b=>b.driverId=d);emit()},
     async setLive(i,live){const t=S.trips.find(x=>x.id===i);if(t){t.live=live;emit()}},
     watchDrivers(cb){return sub(()=>cb(cp(S.drivers)))},
@@ -447,6 +448,7 @@ function FireAPI(){
     updateUser(uid,p){return db.doc('users/'+uid).update(p)},
     addTrip(t){return db.collection('trips').add({...t,taken:[]})},
     delTrip(i){return db.doc('trips/'+i).delete()},
+    async delBookings(ids){for(let i=0;i<ids.length;i+=400){const w=db.batch();ids.slice(i,i+400).forEach(x=>w.delete(db.doc('bookings/'+x)));await w.commit()}},
     async setTripDriver(i,d){const bs=await db.collection('bookings').where('tripId','==',i).get(),w=db.batch();w.update(db.doc('trips/'+i),{driverId:d});bs.docs.forEach(x=>w.update(x.ref,{driverId:d}));await w.commit()},
     setLive(i,live){return db.doc('trips/'+i).update({live})},
     watchDrivers(cb){return db.collection('drivers').onSnapshot(s=>cb(list(s)),bad)},
@@ -991,13 +993,18 @@ V.a_bk=()=>{const ts=sortT(st.trips);let l=st.all.filter(b=>st.bf==='all'||b.tri
   if(st.bf==='pend')l=st.all.filter(b=>b.payStatus==='pending'&&b.status==='active');
   l.sort((a,b)=>ms(b.createdAt)-ms(a.createdAt));const pc=st.all.filter(b=>b.payStatus==='pending'&&b.status==='active').length;
   return `<h2>الحجوزات</h2><label for="bf">عرض</label><select id="bf"><option value="all">كل الحجوزات</option><option value="pend" ${st.bf==='pend'?'selected':''}>تحويلات مستنية تأكيد (${pc})</option>${ts.map(t=>`<option value="${esc(t.id)}" ${st.bf===t.id?'selected':''}>${T12(t.time)} · ${dLabel(t.date)} · ${t.dir==='go'?'رايح':'راجع'}</option>`).join('')}</select>
+  ${can('bookings')&&st.all.some(bkDone)?`<button class="ghost w" id="bxAll" style="margin-top:10px">🧹 امسح كل الحجوزات اللي خلصت أو اتلغت (${st.all.filter(bkDone).length})</button>`:''}
   <div class="li">${l.map(bkItem).join('')||'<p class="mut">مفيش حجوزات.</p>'}</div>`};
-function bkItem(b){const a=b.status==='cancelled',adm=can('bookings');return `<div class="it"><div class="h"><div><b>${esc(b.name)}</b> <span class="mut">كود <span class="ltr">${esc(b.code)}</span></span><div class="mut">${T12(b.trip?.time)} · ${b.trip?.dir==='go'?'رايح':'راجع'} · كراسي ${esc((b.seats||[]).join('، '))} · ${esc(b.total)} ج${b.point?' · من '+esc(b.point.name):''}</div>
-  <div class="mut">${PAY[b.pay]||''}${b.payRef?' · رقم العملية <span class="ltr">'+esc(b.payRef)+'</span>':''}</div></div><div>${chipP(b)} ${b.boarded?'<span class="chip g">ركب ✓</span>':''}</div></div>
+const bkDone=b=>b.status==='cancelled'||(b.trip?.date&&(b.trip.date<today()||(b.trip.date===today()&&b.trip.time<nowHM())));
+function bkItem(b){const a=b.status==='cancelled',adm=can('bookings'),fin=!a&&bkDone(b);return `<div class="it"><div class="h"><div><b>${esc(b.name)}</b> <span class="mut">كود <span class="ltr">${esc(b.code)}</span></span><div class="mut">${T12(b.trip?.time)} · ${b.trip?.dir==='go'?'رايح':'راجع'} · كراسي ${esc((b.seats||[]).join('، '))} · ${esc(b.total)} ج${b.point?' · من '+esc(b.point.name):''}</div>
+  <div class="mut">${PAY[b.pay]||''}${b.payRef?' · رقم العملية <span class="ltr">'+esc(b.payRef)+'</span>':''}</div></div><div class="chips">${adm&&bkDone(b)?`<button class="xbtn" data-bx="${esc(b.id)}" aria-label="امسح الحجز">✕</button>`:''}${a?'<span class="chip r">ملغي</span>':fin?'<span class="chip n">خلص</span>':''}${chipP(b)} ${b.boarded?'<span class="chip g">ركب ✓</span>':''}</div></div>
   ${a?'':`<div class="acts">${adm&&b.payStatus==='pending'?`<button class="grn" data-pp="${esc(b.id)}">التحويل وصل</button><button class="ghost" data-pr="${esc(b.id)}">التحويل موصلش</button>`:''}${b.payStatus==='cash'?`<button class="grn" data-pp="${esc(b.id)}">استلمت الكاش</button>`:''}
   <a href="tel:${esc(b.phone)}" class="ltr">${esc(b.phone)}</a><a class="wa" href="${wa(b.phone)}" target="_blank" rel="noopener">${waIc} واتساب</a>${b.pickup?.lat?`<a href="${gm(b.pickup.lat,b.pickup.lng)}" target="_blank" rel="noopener">مكان الركوب</a>`:''}${/^https:\/\//.test(b.gmap||'')&&!b.pickup?`<a href="${esc(b.gmap)}" target="_blank" rel="noopener">لوكيشن جوجل</a>`:''}
   ${adm?`<button class="ghost" data-cx="${esc(b.id)}">إلغاء</button>`:''}</div>`}</div>`}
 function bkActs(root,after){
+  const delB=(ids,t)=>open(`<h2>${t}</h2><p class="mut">هتتمسح نهائي ومش هترجع، وهتختفي من تذاكر الركاب كمان.</p><button class="red w" id="ybx">امسح</button>`,()=>$('ybx').onclick=async()=>{try{await api.delBookings(ids);close();toast('اتمسحت ✓');after&&after()}catch(e){toast(msg(e))}});
+  root.querySelectorAll('[data-bx]').forEach(x=>x.onclick=()=>{const b=st.all.find(y=>y.id===x.dataset.bx);if(b)delB([b.id],'امسح حجز '+esc(b.name)+'؟')});
+  const ba=root.querySelector('#bxAll')||$('bxAll');if(ba)ba.onclick=()=>{const ids=st.all.filter(bkDone).map(b=>b.id);if(ids.length)delB(ids,'امسح '+ids.length+' حجز خلصوا أو اتلغوا؟')};
   root.querySelectorAll('[data-pp]').forEach(x=>x.onclick=async()=>{try{await api.updateBooking(x.dataset.pp,{payStatus:'paid'});toast('اتأكد الدفع ✓');after&&after()}catch(e){toast(msg(e))}});
   root.querySelectorAll('[data-pr]').forEach(x=>x.onclick=async()=>{try{await api.updateBooking(x.dataset.pr,{payStatus:'rejected'});toast('اترفض');after&&after()}catch(e){toast(msg(e))}});
   root.querySelectorAll('[data-cx]').forEach(x=>x.onclick=()=>{const b=st.all.find(y=>y.id===x.dataset.cx);
