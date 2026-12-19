@@ -576,7 +576,7 @@ function svgMap(el,opt){
 
 /* ========= الحالة ========= */
 const st={me:null,view:'',trips:[],mine:[],users:[],all:[],drivers:[],dph:{},set:{},scheds:[],points:[],brand:{},day:0,ptSel:'',editPt:null,dir:'go',cur:null,sel:[],pay:'cash',pick:null,track:null,bf:'all',authTab:'login',editDrv:null};
-let offs=[],tripKey='',liveMap=null,liveTrip=null,lastView='';
+let offs=[],tripKey='',drvMap=null,liveMap=null,liveTrip=null,lastView='';
 const can=p=>st.me?.role==='super'||(st.me?.role==='admin'&&!!st.me.perms?.[p]);
 const isStaff=()=>['super','admin'].includes(st.me?.role);
 const hasDrv=()=>!!st.me?.driverId&&st.me?.role!=='passenger';
@@ -627,7 +627,7 @@ $('outBtn').onclick=async()=>{stopLive(true);st.authBusy=1;await api.logout();en
 
 /* ========= الرسم ========= */
 function render(){
-  const v=st.view,m=$('main'),me=st.me;liveMap=null;
+  const v=st.view,m=$('main'),me=st.me;liveMap=null;drvMap=null;
   const pend=st.users.filter(u=>u.status==='pending').length,pp=st.all.filter(b=>b.payStatus==='pending'&&b.status==='active').length;
   if(me?.status==='approved'){
     if(isStaff())nav([['a_home','الرئيسية',IC.home,pend||0],...(hasDrv()?[['d_home','رحلاتي',IC.wheel]]:[]),...(hasDrv()&&!can('bookings')?[['a_ver','تحقق',IC.qr]]:[]),...(can('trips')?[['a_trips','الرحلات',IC.bus]]:[]),...(can('bookings')?[['a_bk','الحجوزات',IC.list,pp],['a_ver','تحقق',IC.qr]]:[])]);
@@ -688,10 +688,10 @@ V.book=()=>{const ds=dates();if(st.day>=ds.length)st.day=0;const day=ds[st.day];
   const t=list.find(x=>x.id===st.cur);if(st.whole&&(!t||(t.taken||[]).length||st.sel.length!==capOf(t)))st.whole=false;const pts=ptsFor(st.dir),lo=pts.length?Math.min(...pts.map(p=>+p.price)):t?.price;
   return `<div class="seg"><button data-d="go" aria-pressed="${st.dir==='go'}">رايح السلام</button><button data-d="back" aria-pressed="${st.dir==='back'}">راجع منية النصر</button></div>
   <div class="dates">${ds.map((d,i)=>`<button data-day="${i}" aria-pressed="${i===st.day}">${dayName(d)}</button>`).join('')}</div>
-  <div class="trips">${list.map(x=>{const k=(x.taken||[]).length,f=capOf(x)-k;return `<button class="trip" data-t="${esc(x.id)}" aria-pressed="${x.id===st.cur}"><b>${T12(x.time)}</b><small>${f?f+' فاضي':'كامل'} · ${prTxt(x)}</small><span class="fl"><i style="width:${k/capOf(x)*100}%"></i></span></button>`}).join('')||`<p class="mut">مفيش رحلات في اليوم ده في الاتجاه ده.</p>${nx?`<button class="sand" data-jd="${ds.indexOf(nx.date)}" data-jt="${esc(nx.id)}">أقرب رحلة: ${dayName(nx.date)} ${T12(nx.time)}</button>`:ot?`<button class="sand" data-jdir="${ot.dir}">فيه رحلات ${DIR[ot.dir]}</button>`:''}`}</div>
+  <div class="trips">${list.map(x=>{const k=(x.taken||[]).length,f=capOf(x)-k;return `<button class="trip" data-t="${esc(x.id)}" aria-pressed="${x.id===st.cur}"><b>${T12(x.time)}</b><small>${f?f+' كرسي فاضي':'كامل'}</small><span class="fl"><i style="width:${k/capOf(x)*100}%"></i></span></button>`}).join('')||`<p class="mut">مفيش رحلات في اليوم ده في الاتجاه ده.</p>${nx?`<button class="sand" data-jd="${ds.indexOf(nx.date)}" data-jt="${esc(nx.id)}">أقرب رحلة: ${dayName(nx.date)} ${T12(nx.time)}</button>`:ot?`<button class="sand" data-jdir="${ot.dir}">فيه رحلات ${DIR[ot.dir]}</button>`:''}`}</div>
   ${t?drvCard(drvOf(t.driverId))+vanHTML(t)+`<div class="lg"><span>فاضي</span><span class="t">محجوز</span><span class="m">اختيارك</span></div>
   ${!(t.taken||[]).length?`<button class="${st.whole?'pri':'sand'} w" id="whole" style="margin-top:10px">🚐 ${st.whole?'العربية كلها متختارة ✓':'احجز العربية كلها ('+capOf(t)+' كرسي)'}</button>`:''}
-  <div class="dock"><div><b>${st.whole?(pts.length?'من '+Math.min(...pts.map(p=>carP(p,t))):(+t.price*capOf(t)))+' ج':st.sel.length?(pts.length?'من ':'')+st.sel.length*(pts.length?lo:+t.price)+' ج':prTxt(t)}</b><small>${st.whole?'العربية كلها 🚐':st.sel.length?'كراسي '+st.sel.join('، '):'للكرسي · اختار كرسيك'}</small></div><button class="pri" id="nx" ${st.sel.length?'':'disabled'}>كمّل الحجز</button></div>`:''}`};
+  <div class="dock"><div><b>${st.whole?'العربية كلها 🚐':st.sel.length?st.sel.length+(st.sel.length===1?' كرسي':st.sel.length===2?' كرسيين':' كراسي'):'اختار كرسيك'}</b><small>${st.whole?capOf(t)+' كرسي':st.sel.length?'رقم '+st.sel.join('، ')+' · السعر حسب مكان ركوبك':'دوس على الكرسي الفاضي'}</small></div><button class="pri" id="nx" ${st.sel.length?'':'disabled'}>كمّل الحجز</button></div>`:''}`};
 AFTER.book=()=>{
   document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{st.dir=b.dataset.d;st.cur=null;st.sel=[];lastView='';render()});
   document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{st.day=+b.dataset.day;st.cur=null;st.sel=[];render()});
@@ -822,7 +822,7 @@ function onFix(p){
     if(!trk.origin||trk.origin.tid!==t.id){trk.origin={...p,tid:t.id};return}
     if(hav(trk.origin.lat,trk.origin.lng,p.lat,p.lng)>.15||(p.spd||0)>4){trk.simGo=false;goLive(t,false)}return}
   const now=Date.now();if(now-trk.last<(DEMO?900:8000))return;trk.last=now;
-  const hd=p.hd!=null&&!isNaN(p.hd)?p.hd:trk.prev?brg(trk.prev.lat,trk.prev.lng,p.lat,p.lng):0;trk.prev=p;
+  const hd=p.hd!=null&&!isNaN(p.hd)?p.hd:trk.prev?brg(trk.prev.lat,trk.prev.lng,p.lat,p.lng):0;trk.prev={...p,hd};if(drvMap){drvMap.van(p.lat,p.lng,hd);const n=$('dMapN');if(n)n.textContent='ده مكانك دلوقتي · بيتحدّث لوحده'}
   trk.path.push({a:+p.lat.toFixed(5),o:+p.lng.toFixed(5)});if(trk.path.length>80)trk.path.shift();
   const id=trk.id;api.setLive(id,{lat:p.lat,lng:p.lng,at:now,spd:p.spd??null,hd,path:trk.path}).catch(x=>toast(msg(x)));
   (st.all||[]).forEach(b=>{if(b.tripId!==id||b.status!=='active'||b.arrived||b.boarded||trk.arr?.has(b.id))return;const pp=b.pickup?.lat?b.pickup:(st.points||[]).find(x=>x.id===b.point?.id&&x.lat);
@@ -831,7 +831,7 @@ function onFix(p){
   if(t&&hav(p.lat,p.lng,E[0],E[1])<.4){toast('وصلت ✓ اللايف لوكيشن وقف لوحده');endLive()}}
 async function goLive(t,manual){if(!t)return;if(t.v)try{await api.ensureTrip(t)}catch(x){return toast(msg(x))}
   trk.id=t.id;trk.path=[];trk.last=0;trk.prev=null;liveTrip=t.id;wake();geoStart();
-  toast(manual?'اللايف لوكيشن اشتغل':'العربية اتحركت — اللايف لوكيشن اشتغل لوحده');if(['a_trips','d_home'].includes(st.view))render()}
+  toast(manual?'اللايف لوكيشن اشتغل':'العربية اتحركت — اللايف لوكيشن اشتغل لوحده');if(['a_trips','d_home'].includes(st.view)){render();setTimeout(()=>$('dMap')?.scrollIntoView({behavior:'smooth',block:'center'}),300)}}
 function endLive(q){trk.id=null;liveTrip=null;trk.origin=null;try{trk.wl?.release()}catch(e){}trk.wl=null;
   if(!(hasDrv()&&autoOn()))geoStop();if(!q&&['a_trips','d_home'].includes(st.view))render()}
 const stopLive=q=>{endLive(q);geoStop()};
@@ -842,8 +842,10 @@ function liveCard(){const on=autoOn(),c=curTrip();
     <div class="mut">${trk.id?'الركاب شايفين العربية دلوقتي.':on?(c?`أول ما العربية تتحرك في رحلة ${T12(c.time)} اللوكيشن هيشتغل لوحده.`:'مفيش رحلة دلوقتي. هيشتغل لوحده في ميعاد رحلتك الجاية.'):'هتشغّله بإيدك من كل رحلة.'}</div></div>
     <label class="ck" style="margin:0;flex:none"><input type="checkbox" id="autoT" ${on?'checked':''}> تلقائي</label></div>
     ${NATIVE?'<p class="mut" style="margin:8px 0 0">✓ بيفضل شغال حتى لو التطبيق في الخلفية أو الشاشة مقفولة.</p>':`<p class="mut" style="margin:8px 0 0">خلّي الصفحة دي مفتوحة طول الرحلة. علشان يفضل شغال والتطبيق في الخلفية أو الشاشة مقفولة، استخدم تطبيق السواق للأندرويد.</p>`}
-    ${DEMO&&!trk.id&&on?'<button class="ghost w" id="simGo" style="margin-top:10px">جرّب: حرّك العربية (محاكاة)</button>':''}</div>`}
-function bindLiveCard(){const a=$('autoT');if(a)a.onchange=()=>{setAuto(a.checked);if(a.checked)geoStart();else if(!trk.id)geoStop();render()};
+    ${DEMO&&!trk.id&&on?'<button class="ghost w" id="simGo" style="margin-top:10px">جرّب: حرّك العربية (محاكاة)</button>':''}
+    ${trk.id?'<div class="mapw"><div class="map" id="dMap" style="height:320px"></div></div><div class="mut" id="dMapN" style="margin-top:6px">بنجيب مكانك…</div>':''}</div>`}
+function bindLiveCard(){const dm=$('dMap');if(dm)makeMap(dm,{}).then(m=>{if(!dm.isConnected)return;drvMap=m;const q=trk.prev;if(q){m.van(q.lat,q.lng,q.hd);$('dMapN').textContent='ده مكانك دلوقتي'}});
+  const a=$('autoT');if(a)a.onchange=()=>{setAuto(a.checked);if(a.checked)geoStart();else if(!trk.id)geoStop();render()};
   const s=$('simGo');if(s)s.onclick=()=>{trk.simGo=true;geoStart();toast('العربية بتتحرك…')}}
 
 /* ========= إدارة الرحلات (السواق والأدمن) ========= */
