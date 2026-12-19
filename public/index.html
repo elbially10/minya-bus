@@ -340,7 +340,7 @@ function msg(e){const c=String(e?.code||e?.message||e);
   if(/taken/.test(c))return 'في كرسي اتحجز لسه، اختار كرسي تاني';
   if(/permission/.test(c))return 'مش مسموحلك تعمل ده';
   if(/network|unavailable|net/.test(c))return 'النت ضعيف أو مقطوع، جرب تاني كمان شوية';
-  return 'حصلت مشكلة، جرب تاني'}
+  return 'حصلت مشكلة، جرب تاني ('+c.slice(0,40)+')'}
 
 /* ========= المشهد المتحرك ========= */
 {const svgU=s=>`url("data:image/svg+xml,${encodeURIComponent(s)}")`;let r=7;const R=()=>(r=(r*9301+49297)%233280)/233280;
@@ -429,7 +429,13 @@ function DemoAPI(){
 /* ========= النسخة الحقيقية (Firebase) ========= */
 function FireAPI(){
   let auth,db,FS;const em=p=>p.replace(/\D/g,'')+'@minyabus.app';
-  const prof=async u=>{const r=db.doc('users/'+u.uid);let d;for(let i=0;i<3;i++){try{d=await r.get({source:'server'});break}catch(e){if(i===2){d=await r.get().catch(()=>null);if(!d||!d.exists)throw Object.assign(new Error('net'),{code:'unavailable'})}await new Promise(k=>setTimeout(k,1200))}}return d.exists?{uid:u.uid,...d.data()}:null};
+  const prof=async u=>{const r=db.doc('users/'+u.uid),w=t=>new Promise(k=>setTimeout(k,t));let d=null,er=null;
+    for(let i=0;i<4;i++){try{d=await r.get({source:'server'});if(d.exists)return {uid:u.uid,...d.data()}}catch(e){er=e}
+      try{await u.getIdToken(true)}catch(e){}await w(900+i*600)}
+    /* آخر محاولة: نستنى البيانات توصل لوحدها */
+    d=await new Promise(k=>{let un=()=>{};const t=setTimeout(()=>{un();k(null)},5000);un=r.onSnapshot(s=>{if(s.exists){clearTimeout(t);un();k(s)}},()=>{})});
+    if(d&&d.exists)return {uid:u.uid,...d.data()};
+    if(er)throw Object.assign(new Error('net '+(er.code||'')),{code:er.code||'unavailable'});return null};
   const list=s=>s.docs.map(d=>({id:d.id,...d.data()}));
   const bad=e=>{console.error(e);toast(msg(e))};
   return {
@@ -656,7 +662,7 @@ AFTER.auth=()=>{const eye=$('pwEye');if(eye)eye.onclick=()=>{const i=$('aPw');i.
     if(!/^01[0125]\d{8}$/.test(ph))return $('aE').textContent='الرقم لازم يكون 11 رقم ويبدأ بـ 010 أو 011 أو 012 أو 015';
     const btn=e.submitter;if(btn)btn.disabled=true;st.authBusy=1;
     try{const me=st.authTab==='reg'?await api.register($('aN').value.trim(),ph,pw):await (async()=>{const vs=[...new Set([raw,pw,pw.charAt(0).toLowerCase()+pw.slice(1)])];let er;for(const v of vs){try{return await api.login(ph,v)}catch(x){er=x;if(!/invalid-credential|wrong-password|bad/.test(String(x?.code||x?.message)))throw x}}throw er})();
-      if(!me)throw new Error('noprof');st.authBusy=0;enter(me)}catch(x){st.authBusy=0;$('aE').textContent=msg(x);if(btn)btn.disabled=false}}};
+      if(!me){try{await api.logout()}catch(e){}throw new Error('noprof')}st.authBusy=0;enter(me)}catch(x){st.authBusy=0;$('aE').textContent=msg(x);if(btn)btn.disabled=false}}};
 
 V.pending=()=>{const r=st.me.status==='rejected';return `<div class="auth gl" style="text-align:center;padding:30px 20px">
   <svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="38" fill="none" stroke="${r?'#ff5d6c':'#f5cf7a'}" stroke-width="5" stroke-dasharray="${r?'0':'18 10'}"><animateTransform attributeName="transform" type="rotate" from="0 42 42" to="360 42 42" dur="8s" repeatCount="indefinite"/></circle><path d="${r?'M28 28l28 28M56 28 28 56':'M42 22v22l14 9'}" stroke="${r?'#ff5d6c':'#f5cf7a'}" stroke-width="6" stroke-linecap="round" fill="none"/></svg>
