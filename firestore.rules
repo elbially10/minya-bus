@@ -27,8 +27,15 @@ service cloud.firestore {
     }
 
     // أجهزة الإشعارات بتاعة كل حساب (السيرفر بس اللي بيقراها ويبعت)
+    // السواق والأدمن بيقروها عشان يبعتوا "العربية وصلت" و"الدفع اتأكد"
     match /pushSubs/{uid} {
-      allow read, create, update: if signed() && request.auth.uid == uid;
+      allow read: if signed() && (request.auth.uid == uid || isDriver() || can('bookings') || can('users'));
+      allow create, update: if signed() && request.auth.uid == uid;
+    }
+    // أجهزة السواق (بالعربية): الراكب بيقراها عشان يبلّغ السواق بالحجز و"ركبت"
+    match /drvSubs/{d} {
+      allow read: if ok();
+      allow create, update: if isDriver() && d == myDrv();
     }
 
     // السواقين والعربيات

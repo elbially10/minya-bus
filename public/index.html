@@ -302,7 +302,7 @@ nav em{position:absolute;top:5px;inset-inline-end:20%;background:var(--red);colo
 /* ========= الإعدادات: حط بيانات مشروع Firebase هنا. لو فاضية يشتغل كنسخة تجريبية ========= */
 const firebaseConfig={apiKey:"",authDomain:"",projectId:"",appId:""};
 const DEMO=!firebaseConfig.apiKey;
-const VAPID="";
+const PUSH="";// رابط سيرفر الإشعارات (Deno Deploy)
 
 const SEATS=14;const KIND={micro:'ميكروباص',car:'ملاكي'};
 const capOf=t=>(st.drivers.find(d=>d.id===t?.driverId)?.kind==='car')?4:14;
@@ -406,7 +406,7 @@ function DemoAPI(){
     async delTrip(i){S.trips=S.trips.filter(t=>t.id!==i);emit()},
     async delBookings(ids){S.bookings=S.bookings.filter(b=>!ids.includes(b.id));emit()},
     async setTripDriver(i,d){S.trips.find(t=>t.id===i).driverId=d;S.bookings.filter(b=>b.tripId===i).forEach(b=>b.driverId=d);emit()},
-    async savePush(){},
+    async savePush(){},async getSubs(){return []},async idToken(){return null},
     async setLive(i,live){const t=S.trips.find(x=>x.id===i);if(t){t.live=live;emit()}},
     watchDrivers(cb){return sub(()=>cb(cp(S.drivers)))},
     watchDriverPhones(cb){return sub(()=>cb(cp(S.dpriv||{})))},
@@ -464,7 +464,9 @@ function FireAPI(){
     async delBookings(ids){for(let i=0;i<ids.length;i+=400){const w=db.batch();ids.slice(i,i+400).forEach(x=>w.delete(db.doc('bookings/'+x)));await w.commit()}},
     async setTripDriver(i,d){const bs=await db.collection('bookings').where('tripId','==',i).get(),w=db.batch();w.update(db.doc('trips/'+i),{driverId:d});bs.docs.forEach(x=>w.update(x.ref,{driverId:d}));await w.commit()},
     setLive(i,live){return db.doc('trips/'+i).update({live})},
-    savePush(uid,sub){return db.doc('pushSubs/'+uid).set({subs:FS.arrayUnion(sub),at:FS.serverTimestamp()},{merge:true})},
+    savePush(uid,sub,drv){const w=[db.doc('pushSubs/'+uid).set({subs:FS.arrayUnion(sub),at:FS.serverTimestamp()},{merge:true})];if(drv)w.push(db.doc('drvSubs/'+drv).set({subs:FS.arrayUnion(sub),at:FS.serverTimestamp()},{merge:true}));return Promise.all(w)},
+    async getSubs(t){const d=await db.doc((t.uid?'pushSubs/'+t.uid:'drvSubs/'+t.driverId)).get();return d.exists?(d.data().subs||[]):[]},
+    idToken(){return auth.currentUser?.getIdToken()},
     watchDrivers(cb){return db.collection('drivers').onSnapshot(s=>cb(list(s)),bad)},
     watchDriverPhones(cb){return db.collection('driversPriv').onSnapshot(s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());cb(m)},bad)},
     async saveDriver(x){const {id,phone,...r}=x;const ref=id?db.doc('drivers/'+id):db.collection('drivers').doc(),w=db.batch();w.set(ref,{...r,phone:FS.delete()},{merge:true});if(phone!==undefined)w.set(db.doc('driversPriv/'+ref.id),{phone},{merge:true});await w.commit();return ref.id},
@@ -735,6 +737,7 @@ function checkout(){
       if(g&&!/^https:\/\//.test(g))return $('cE').textContent='اللينك لازم يبدأ بـ https://';
       $('cf').disabled=true;const P=pt();
       try{const me=st.me,b=await api.book({tripId:t.id,driverId:t.driverId||'',uid:me.uid,name:me.name,phone:me.phone,seats:st.sel,whole:!!st.whole,total:tot(),point:P?{id:P.id,name:P.name,price:+P.price}:null,pay:st.pay,payRef:ref,payStatus:st.pay==='cash'?'cash':'pending',status:'active',pickup:pick||null,gmap:g,code:code6(),trip:{dir:t.dir,date:t.date,time:t.time}},t.v?t:null);
+        sendPush({driverId:b.driverId},{title:'حجز جديد 🎫',body:b.name+' حجز '+(b.whole?'العربية كلها':b.seats.length+' كرسي')+(b.point?.name?' من '+b.point.name:'')+' · '+dayName(b.trip.date)+' '+T12(b.trip.time),tag:'new-'+b.id,url:'/?go=d_home'});
         st.sel=[];close();confetti();st.view='tickets';render();setTimeout(()=>receipt(b),350)}catch(x){$('cE').textContent=msg(x);$('cf').disabled=false}}})}
 
 /* ========= الإيصال ========= */
@@ -759,7 +762,7 @@ V.tickets=()=>{const l=[...st.mine].sort((a,b)=>ms(b.createdAt)-ms(a.createdAt))
   return `<h2>تذاكري</h2>${notifBtn()}${l.length?'<div class="li">'+l.map((b,i)=>{const d=drvOf(b.driverId);return `<div class="it" style="animation-delay:${i*60}ms"><div class="h"><div><b>${T12(b.trip?.time)} · ${dLabel(b.trip?.date)}</b><div class="mut">${DIR[b.trip?.dir]||''} · كراسي ${esc((b.seats||[]).join('، '))}</div></div>${chipP(b)}</div>
     ${d?`<div class="mut" style="display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">${plate(d)} ${esc(d.name)}${drvPhone(d.id)?` · <a href="tel:${esc(drvPhone(d.id))}" class="ltr" style="color:var(--nile)">${esc(drvPhone(d.id))}</a> · <a class="wa" href="${wa(drvPhone(d.id))}" target="_blank" rel="noopener" style="color:#25d366">${waIc}</a>`:''}</div>`:''}
     ${b.status==='cancelled'?'':`<div class="acts"><button class="pri" data-r="${esc(b.id)}">${b.payStatus==='pending'||b.payStatus==='rejected'?'التفاصيل':'الإيصال'}</button><button class="ghost" data-tr="${esc(b.tripId)}">العربية فين؟</button>${!b.boarded&&b.trip?.date===today()?`<button class="sand" data-ib="${esc(b.id)}">ركبت ✓</button>`:''}${b.boarded?'<span class="chip g">ركبت ✓</span>':''}</div>`}</div>`}).join('')+'</div>':'<p class="empty">لسه محجزتش. روح على "احجز".</p>'}`};
-AFTER.tickets=()=>{document.querySelectorAll('[data-ib]').forEach(x=>x.onclick=async()=>{try{await api.updateBooking(x.dataset.ib,{boarded:true});toast('رحلة سعيدة 🚐')}catch(e){toast(msg(e))}});document.querySelectorAll('[data-r]').forEach(x=>x.onclick=()=>receipt(st.mine.find(b=>b.id===x.dataset.r)));
+AFTER.tickets=()=>{document.querySelectorAll('[data-ib]').forEach(x=>x.onclick=async()=>{try{await api.updateBooking(x.dataset.ib,{boarded:true});toast('رحلة سعيدة 🚐');const bb=st.mine.find(y=>y.id===x.dataset.ib);if(bb)sendPush({driverId:bb.driverId},{title:'ركب ✓',body:(bb.name||'راكب')+' ركب العربية.',tag:'brd-'+bb.id,url:'/?go=d_home'})}catch(e){toast(msg(e))}});document.querySelectorAll('[data-r]').forEach(x=>x.onclick=()=>receipt(st.mine.find(b=>b.id===x.dataset.r)));
   document.querySelectorAll('[data-tr]').forEach(x=>x.onclick=()=>{st.track=x.dataset.tr;go('track')})};
 
 /* ========= تتبع العربية ========= */
@@ -821,7 +824,7 @@ function onFix(p){
   trk.path.push({a:+p.lat.toFixed(5),o:+p.lng.toFixed(5)});if(trk.path.length>80)trk.path.shift();
   const id=trk.id;api.setLive(id,{lat:p.lat,lng:p.lng,at:now,spd:p.spd??null,hd,path:trk.path}).catch(x=>toast(msg(x)));
   (st.all||[]).forEach(b=>{if(b.tripId!==id||b.status!=='active'||b.arrived||b.boarded||trk.arr?.has(b.id))return;const pp=b.pickup?.lat?b.pickup:(st.points||[]).find(x=>x.id===b.point?.id&&x.lat);
-    if(pp&&hav(p.lat,p.lng,pp.lat,pp.lng)<.35){(trk.arr||=new Set).add(b.id);api.updateBooking(b.id,{arrived:Date.now()}).then(()=>toast('🔔 اتبعت تنبيه لـ '+b.name),()=>trk.arr.delete(b.id))}});
+    if(pp&&hav(p.lat,p.lng,pp.lat,pp.lng)<.35){(trk.arr||=new Set).add(b.id);api.updateBooking(b.id,{arrived:Date.now()}).then(()=>{toast('🔔 اتبعت تنبيه لـ '+b.name);sendPush({uid:b.uid},{title:'العربية وصلت 🚐',body:'العربية عند '+(b.point?.name||'مكان ركوبك')+' دلوقتي. افتح ودوس "ركبت" لما تركب.',tag:'arr-'+b.id,url:'/?go=tickets',vib:1})},()=>trk.arr.delete(b.id))}});
   const t=st.trips.find(x=>x.id===id),E=t?.dir==='back'?ROUTE[0]:ROUTE[ROUTE.length-1];
   if(t&&hav(p.lat,p.lng,E[0],E[1])<.4){toast('وصلت ✓ اللايف لوكيشن وقف لوحده');endLive()}}
 async function goLive(t,manual){if(!t)return;if(t.v)try{await api.ensureTrip(t)}catch(x){return toast(msg(x))}
@@ -877,7 +880,7 @@ function bookingSheet(id){const b=st.all.find(x=>x.id===id);if(!b)return;const i
   <dt>كود الإيصال</dt><dd class="ltr">${esc(b.code)}</dd><dt>الحالة</dt><dd>${stt}</dd></dl>
   <div class="acts">${b.payStatus==='cash'&&b.status==='active'?`<button class="grn" id="bsCash">استلمت ${esc(b.total)} ج</button>`:''}${!b.boarded&&!b.arrived?'<button class="pri" id="bsArr">وصلت عنده</button>':''}${!b.boarded?'<button class="sand" id="bsBrd">ركب</button>':''}</div>
   <div class="acts"><a href="tel:${esc(b.phone)}">اتصال</a><a class="wa" href="${wa(b.phone,`أهلاً ${b.name}، أنا السواق. أنا قربت من مكانك 🚐`)}" target="_blank" rel="noopener">${waIc} واتساب</a>${b.pickup?.lat?`<a href="${gm(b.pickup.lat,b.pickup.lng)}" target="_blank" rel="noopener">مكانه على الخريطة</a>`:''}</div>`,()=>{
-    const up=(id2,p,t)=>{const e=$(id2);if(e)e.onclick=async()=>{try{await api.updateBooking(b.id,p);toast(t);close()}catch(x){toast(msg(x))}}};
+    const up=(id2,p,t)=>{const e=$(id2);if(e)e.onclick=async()=>{try{await api.updateBooking(b.id,p);toast(t);close();if(p.arrived)sendPush({uid:b.uid},{title:'العربية وصلت 🚐',body:'العربية عند '+(b.point?.name||'مكان ركوبك')+' دلوقتي. افتح ودوس "ركبت" لما تركب.',tag:'arr-'+b.id,url:'/?go=tickets',vib:1})}catch(x){toast(msg(x))}}};
     up('bsCash',{payStatus:'paid'},'اتسجل الكاش ✓');up('bsArr',{arrived:Date.now()},'اتبعت للراكب إنك وصلت 🔔');up('bsBrd',{boarded:true},'ركب ✓')})}
 function bindTripMgr(staff){
   document.querySelectorAll('[data-bs]').forEach(b=>b.onclick=()=>bookingSheet(b.dataset.bs));
@@ -922,7 +925,7 @@ V.a_req=()=>{const p=st.users.filter(u=>u.status==='pending'),ap=st.users.filter
   return `${back}<h2>طلبات الحسابات</h2><div class="li">${p.map(u=>row(u,`<button class="grn" data-ok="${esc(u.uid)}">موافقة</button><button class="ghost" data-no="${esc(u.uid)}">رفض</button>`)).join('')||'<p class="mut">مفيش طلبات جديدة.</p>'}</div>
   <h2 style="margin-top:24px">الركاب (${ap.length})</h2><div class="li">${ap.map(u=>row(u,`<button class="ghost" data-no="${esc(u.uid)}">إيقاف</button>`)).join('')||'<p class="mut">لسه مفيش ركاب.</p>'}</div>
   ${rj.length?`<h2 style="margin-top:24px">موقوفين</h2><div class="li">${rj.map(u=>row(u,`<button class="ghost" data-ok="${esc(u.uid)}">تفعيل</button>`)).join('')}</div>`:''}`};
-AFTER.a_req=()=>{AFTER.a_home();bindUserRows();document.querySelectorAll('[data-us] button').forEach(b=>b.addEventListener('click',e=>e.stopPropagation()));const up=(s,k,p,t)=>document.querySelectorAll(s).forEach(b=>b.onclick=async()=>{try{await api.updateUser(b.dataset[k],p);toast(t)}catch(x){toast(msg(x))}});
+AFTER.a_req=()=>{AFTER.a_home();bindUserRows();document.querySelectorAll('[data-us] button').forEach(b=>b.addEventListener('click',e=>e.stopPropagation()));const up=(s,k,p,t)=>document.querySelectorAll(s).forEach(b=>b.onclick=async()=>{try{await api.updateUser(b.dataset[k],p);toast(t);if(p.status==='approved')sendPush({uid:b.dataset[k]},{title:'حسابك اتفعّل ✓',body:'تقدر تحجز كرسيك دلوقتي.',tag:'acc',url:'/'})}catch(x){toast(msg(x))}});
   up('[data-ok]','ok',{status:'approved'},'اتفعّل ✓');up('[data-no]','no',{status:'rejected'},'اتوقف')};
 
 /* الفريق والصلاحيات (سوبر أدمن بس) */
@@ -1047,8 +1050,8 @@ function bkActs(root,after){
   const delB=(ids,t)=>open(`<h2>${t}</h2><p class="mut">هتتمسح نهائي ومش هترجع، وهتختفي من تذاكر الركاب كمان.</p><button class="red w" id="ybx">امسح</button>`,()=>$('ybx').onclick=async()=>{try{await api.delBookings(ids);close();toast('اتمسحت ✓');after&&after()}catch(e){toast(msg(e))}});
   root.querySelectorAll('[data-bx]').forEach(x=>x.onclick=()=>{const b=st.all.find(y=>y.id===x.dataset.bx);if(b)delB([b.id],'امسح حجز '+esc(b.name)+'؟')});
   const ba=root.querySelector('#bxAll')||$('bxAll');if(ba)ba.onclick=()=>{const ids=st.all.filter(bkDone).map(b=>b.id);if(ids.length)delB(ids,'امسح '+ids.length+' حجز خلصوا أو اتلغوا؟')};
-  root.querySelectorAll('[data-pp]').forEach(x=>x.onclick=async()=>{try{await api.updateBooking(x.dataset.pp,{payStatus:'paid'});toast('اتأكد الدفع ✓');after&&after()}catch(e){toast(msg(e))}});
-  root.querySelectorAll('[data-pr]').forEach(x=>x.onclick=async()=>{try{await api.updateBooking(x.dataset.pr,{payStatus:'rejected'});toast('اترفض');after&&after()}catch(e){toast(msg(e))}});
+  root.querySelectorAll('[data-pp]').forEach(x=>x.onclick=async()=>{try{const bb=st.all.find(y=>y.id===x.dataset.pp),was=bb?.payStatus;await api.updateBooking(x.dataset.pp,{payStatus:'paid'});toast('اتأكد الدفع ✓');if(bb&&was==='pending')sendPush({uid:bb.uid},{title:'الدفع اتأكد ✓',body:'التحويل وصل والإيصال بتاعك جاهز.',tag:'pay-'+bb.id,url:'/?go=tickets'});after&&after()}catch(e){toast(msg(e))}});
+  root.querySelectorAll('[data-pr]').forEach(x=>x.onclick=async()=>{try{const bb=st.all.find(y=>y.id===x.dataset.pr);await api.updateBooking(x.dataset.pr,{payStatus:'rejected'});toast('اترفض');if(bb)sendPush({uid:bb.uid},{title:'التحويل موصلش',body:'افتح الحجز وابعت رقم العملية تاني.',tag:'pay-'+bb.id,url:'/?go=tickets'});after&&after()}catch(e){toast(msg(e))}});
   root.querySelectorAll('[data-cx]').forEach(x=>x.onclick=()=>{const b=st.all.find(y=>y.id===x.dataset.cx);
     open(`<h2>إلغاء حجز ${esc(b.name)}؟</h2><p class="mut">الكراسي ${esc(b.seats.join('، '))} هترجع فاضية.</p><button class="red w" id="yc">ألغي الحجز</button>`,()=>$('yc').onclick=async()=>{try{await api.cancelBooking(b);close();toast('اتلغى');after&&after()}catch(e){toast(msg(e))}})})}
 AFTER.a_bk=()=>{$('bf').onchange=e=>{st.bf=e.target.value;render()};bkActs($('main'))};
@@ -1079,11 +1082,14 @@ const notifBtn=()=>{if(!('Notification' in window))return isIOSd&&!standalone()?
   if(Notification.permission==='default')return `<div class="acts"><button class="pri" id="ntf">🔔 فعّل الإشعارات</button><span class="mut">عشان يوصلك "العربية وصلت" حتى والموبايل مقفول</span></div>`;
   if(Notification.permission==='denied')return '<p class="mut" style="margin:8px 0">🔕 الإشعارات مقفولة. افتحها من إعدادات المتصفح للموقع ده.</p>';return ''};
 const b64u=v=>{const p='='.repeat((4-v.length%4)%4),r=atob((v+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
-async function pushSub(){try{if(DEMO||!VAPID||!st.me||!('PushManager' in window)||Notification.permission!=='granted')return;
+async function vapidKey(){let k=localStorage.getItem('mb-vapid');if(!k){k=(await(await fetch(PUSH+'/key')).json()).key;localStorage.setItem('mb-vapid',k)}return k}
+async function sendPush(t,payload){try{if(DEMO||!PUSH||(!t.uid&&!t.driverId))return;const subs=await api.getSubs(t);if(!subs.length)return;const tok=await api.idToken();if(!tok)return;
+  await fetch(PUSH+'/send',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({subs,payload})})}catch(e){console.warn('send push',e)}}
+async function pushSub(){try{if(DEMO||!PUSH||!st.me||!('PushManager' in window)||Notification.permission!=='granted')return;const VAPID=await vapidKey();
   const reg=await navigator.serviceWorker.ready;let sb=await reg.pushManager.getSubscription();
   if(!sb)sb=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});
-  const j=sb.toJSON(),k='mb-push-'+st.me.uid;if(localStorage.getItem(k)===j.endpoint)return;
-  await api.savePush(st.me.uid,{endpoint:j.endpoint,keys:j.keys});localStorage.setItem(k,j.endpoint)}catch(e){console.warn('push',e)}}
+  const j=sb.toJSON(),dv=st.me.driverId||'',k='mb-push-'+st.me.uid+dv;if(localStorage.getItem(k)===j.endpoint)return;
+  await api.savePush(st.me.uid,{endpoint:j.endpoint,keys:j.keys},dv);localStorage.setItem(k,j.endpoint)}catch(e){console.warn('push',e)}}
 document.addEventListener('click',e=>{if(e.target.id==='ntf')try{Notification.requestPermission().then(r=>{if(r==='granted'){pushSub();toast('الإشعارات اشتغلت ✓')}render()})}catch(x){}});
 function checkArrivals(){if(st.me?.role!=='passenger')return;let hit=null;
   for(const b of st.mine){if(b.status!=='active'||b.boarded||b.trip?.date!==today())continue;const t=st.trips.find(x=>x.id===b.tripId),l=t?.live;
