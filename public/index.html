@@ -323,12 +323,13 @@ async function H(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEnc
 function toast(t){const e=$('toast');e.textContent=t;e.classList.remove('hide');e.style.animation='none';e.offsetWidth;e.style.animation='';clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hide'),2600)}
 function msg(e){const c=String(e?.code||e?.message||e);
   if(/invalid-credential|wrong-password|user-not-found|bad/.test(c))return 'رقم الموبايل أو الباسورد غلط';
+  if(/noprof/.test(c))return 'الدخول تمام بس بيانات حسابك مش لاقيها، كلّم الأدمن';
   if(/too-many/.test(c))return 'محاولات كتير غلط، استنى كام دقيقة وجرب تاني';
   if(/email-already|exists/.test(c))return 'الرقم ده متسجل قبل كده، جرب تسجيل الدخول';
   if(/weak-password/.test(c))return 'الباسورد لازم 6 حروف أو أرقام على الأقل';
   if(/taken/.test(c))return 'في كرسي اتحجز لسه، اختار كرسي تاني';
   if(/permission/.test(c))return 'مش مسموحلك تعمل ده';
-  if(/network|unavailable/.test(c))return 'مفيش إنترنت، جرب تاني';
+  if(/network|unavailable|net/.test(c))return 'النت ضعيف أو مقطوع، جرب تاني كمان شوية';
   return 'حصلت مشكلة، جرب تاني'}
 
 /* ========= المشهد المتحرك ========= */
@@ -416,7 +417,7 @@ function DemoAPI(){
 /* ========= النسخة الحقيقية (Firebase) ========= */
 function FireAPI(){
   let auth,db,FS;const em=p=>p.replace(/\D/g,'')+'@minyabus.app';
-  const prof=async u=>{const d=await db.doc('users/'+u.uid).get();return d.exists?{uid:u.uid,...d.data()}:null};
+  const prof=async u=>{const r=db.doc('users/'+u.uid);let d;for(let i=0;i<3;i++){try{d=await r.get({source:'server'});break}catch(e){if(i===2){d=await r.get().catch(()=>null);if(!d||!d.exists)throw Object.assign(new Error('net'),{code:'unavailable'})}await new Promise(k=>setTimeout(k,1200))}}return d.exists?{uid:u.uid,...d.data()}:null};
   const list=s=>s.docs.map(d=>({id:d.id,...d.data()}));
   const bad=e=>{console.error(e);toast(msg(e))};
   return {
@@ -622,7 +623,7 @@ AFTER.auth=()=>{const eye=$('pwEye');if(eye)eye.onclick=()=>{const i=$('aPw');i.
     if(!/^01[0125]\d{8}$/.test(ph))return $('aE').textContent='الرقم لازم يكون 11 رقم ويبدأ بـ 010 أو 011 أو 012 أو 015';
     const btn=e.submitter;if(btn)btn.disabled=true;
     try{const me=st.authTab==='reg'?await api.register($('aN').value.trim(),ph,pw):await (async()=>{const vs=[...new Set([raw,pw,pw.charAt(0).toLowerCase()+pw.slice(1)])];let er;for(const v of vs){try{return await api.login(ph,v)}catch(x){er=x;if(!/invalid-credential|wrong-password|bad/.test(String(x?.code||x?.message)))throw x}}throw er})();
-      if(!me)throw new Error('bad');enter(me)}catch(x){$('aE').textContent=msg(x);if(btn)btn.disabled=false}}};
+      if(!me)throw new Error('noprof');enter(me)}catch(x){$('aE').textContent=msg(x);if(btn)btn.disabled=false}}};
 
 V.pending=()=>{const r=st.me.status==='rejected';return `<div class="auth gl" style="text-align:center;padding:30px 20px">
   <svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="38" fill="none" stroke="${r?'#ff5d6c':'#f5cf7a'}" stroke-width="5" stroke-dasharray="${r?'0':'18 10'}"><animateTransform attributeName="transform" type="rotate" from="0 42 42" to="360 42 42" dur="8s" repeatCount="indefinite"/></circle><path d="${r?'M28 28l28 28M56 28 28 56':'M42 22v22l14 9'}" stroke="${r?'#ff5d6c':'#f5cf7a'}" stroke-width="6" stroke-linecap="round" fill="none"/></svg>
