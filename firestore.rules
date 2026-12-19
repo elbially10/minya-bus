@@ -7,7 +7,7 @@ service cloud.firestore {
     function isSuper() { return ok() && prof().role == 'super'; }
     // سوبر أدمن عنده كل الصلاحيات، والأدمن بس اللي السوبر أدمن علّم عليه
     function can(p) { return isSuper() || (ok() && prof().role == 'admin' && prof().get('perms', {}).get(p, false) == true); }
-    function isDriver() { return ok() && prof().role == 'driver' && prof().get('driverId', '') != ''; }
+    function isDriver() { return ok() && prof().role in ['driver','admin','super'] && prof().get('driverId', '') != ''; }
     function myDrv() { return prof().get('driverId', ''); }
     function only(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
     function sched(id) { return get(/databases/$(database)/documents/schedules/$(id)).data; }
@@ -32,6 +32,12 @@ service cloud.firestore {
       allow write: if can('drivers');
     }
 
+    // أرقام موبايلات السواقين: الأدمنز والسواقين بس، مش الركاب
+    match /driversPriv/{id} {
+      allow read: if can('drivers') || can('trips') || can('bookings') || isDriver();
+      allow write: if can('drivers');
+    }
+
     // أماكن الركوب وأسعارها
     match /points/{id} {
       allow read: if ok();
@@ -52,7 +58,7 @@ service cloud.firestore {
       allow create: if can('trips')
         || (isDriver() && request.resource.data.driverId == myDrv() && request.resource.data.get('taken', []).size() == 0)
         // أي راكب متفعّل يقدر "يفتح" يوم من رحلة مثبتة وهو بيحجز، بشرط تطابق الرحلة المثبتة بالظبط
-        || (ok() && request.resource.data.keys().hasOnly(['schedId','dir','date','time','price','driverId','taken'])
+        || (ok() && request.resource.data.keys().hasOnly(['schedId','dir','date','time','price','driverId','taken','seatNames'])
             && id == request.resource.data.schedId + '_' + request.resource.data.date
             && sched(request.resource.data.schedId).active == true
             && request.resource.data.dir == sched(request.resource.data.schedId).dir
@@ -63,9 +69,9 @@ service cloud.firestore {
             && request.resource.data.taken.size() <= 14);
       allow delete: if can('trips') || (isDriver() && resource.data.driverId == myDrv() && resource.data.get('taken', []).size() == 0);
       allow update: if can('trips')
-        || (can('bookings') && only(['taken']))
+        || (can('bookings') && only(['taken','seatNames']))
         || (isDriver() && resource.data.get('driverId', '') == myDrv() && only(['live','cancelled']))
-        || (ok() && only(['taken'])
+        || (ok() && only(['taken','seatNames'])
             && request.resource.data.taken.hasAll(resource.data.taken)
             && request.resource.data.taken.size() <= 14);
     }
