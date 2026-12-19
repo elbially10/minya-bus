@@ -2,7 +2,7 @@
 # يعمل أيقونات التطبيق من tools/logo.svg: bash tools/mklogo.sh "أبو البنات" "رحلات" "أمان • راحة • في الوعد"
 set -e
 cd "$(dirname "$0")"
-N="${1:-أبو البنات}"; S="${2:-رحلات}"; T="${3:-أمان • راحة • في الوعد}"
+N="${1:-أبو البنات}"; S="${2:-رحلات}"; T="${3:-أمان • راحة • في الموعد}"
 mkdir -p ~/.fonts
 [ -s ~/.fonts/Lalezar-Regular.ttf ] || curl -sL -o ~/.fonts/Lalezar-Regular.ttf "https://github.com/google/fonts/raw/main/ofl/lalezar/Lalezar-Regular.ttf"
 fc-cache -f >/dev/null 2>&1 || true
