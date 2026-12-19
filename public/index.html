@@ -502,7 +502,7 @@ async function makeMap(el,opt={}){
   if(DEMO){await roadPath();return svgMap(el,opt)}
   await leaflet();const P=await roadPath();
   const m=L.map(el,{zoomControl:false}).setView([30.65,31.5],9);L.control.zoom({position:'bottomleft'}).addTo(m);
-  m.attributionControl.setPrefix(false);L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'}).addTo(m);
+  m.attributionControl.setPrefix(false);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);
   L.polyline(P,{color:'#fff',weight:10,opacity:1,lineCap:'round',lineJoin:'round'}).addTo(m);const line=L.polyline(P,{color:'#111',weight:5,lineCap:'round',lineJoin:'round'}).addTo(m);
   m.fitBounds(line.getBounds(),{padding:[30,30]});
   ROUTE.forEach((r,i)=>L.marker([r[0],r[1]],{interactive:false,icon:L.divIcon({className:'',html:`<div class="mk${i===0||i===ROUTE.length-1?' end':''}"><i></i><span>${r[2]}</span></div>`,iconSize:[0,0]})}).addTo(m));
@@ -523,7 +523,7 @@ async function makeMap(el,opt={}){
   if(opt.onPick)m.on('click',e=>{o.pick(e.latlng.lat,e.latlng.lng);opt.onPick(e.latlng.lat,e.latlng.lng)});
   setTimeout(()=>m.invalidateSize(),250);return o}
 /* معاينة شكل الخريطة: ?maptest */
-if(/[?&]maptest/.test(location.search))setTimeout(async()=>{const d=document.createElement('div');d.className='map';d.style.cssText='position:fixed;inset:0;height:auto;z-index:9999;margin:0;border-radius:0';document.body.appendChild(d);const lg=document.createElement('pre');lg.style.cssText='position:fixed;top:0;left:0;right:0;z-index:10000;color:#fff;font:12px monospace;white-space:pre-wrap;margin:0;pointer-events:none';document.body.appendChild(lg);const say=t=>lg.textContent+=t+'\n';addEventListener('error',e=>say('ERR '+e.message));addEventListener('unhandledrejection',e=>say('REJ '+(e.reason?.message||e.reason)));say('start');leaflet().then(()=>say('leaflet ok '+typeof L),e=>say('leaflet fail'));roadPath().then(P=>say('road '+P.length));let mp;try{mp=await makeMap(d,{});say('map ok');setTimeout(()=>lg.remove(),4000)}catch(e){say('MAPERR '+e.message);return}const P=pathFor('go');let i=0;mp.van(P[0][0],P[0][1]);setInterval(()=>{i=Math.min(P.length-1,i+3);mp.van(P[i][0],P[i][1])},2000)},400);
+if(/[?&]maptest/.test(location.search))setTimeout(async()=>{const d=document.createElement('div');d.className='map';d.style.cssText='position:fixed;inset:0;height:auto;z-index:9999;margin:0;border-radius:0';document.body.appendChild(d);const mp=await makeMap(d,{});const P=pathFor('go');let i=0;mp.van(P[0][0],P[0][1]);setInterval(()=>{i=Math.min(P.length-1,i+3);mp.van(P[i][0],P[i][1])},2000)},400);
 function svgMap(el,opt){
   const cl=Math.cos(30.65*Math.PI/180),X=o=>(o-31)*1000*cl,Y=a=>(31.4-a)*1000,P=pathFor('go');
   let r=11;const R=()=>(r=(r*9301+49297)%233280)/233280;
