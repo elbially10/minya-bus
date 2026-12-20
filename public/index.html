@@ -95,7 +95,7 @@ label{display:block;font-size:14px;color:var(--mut);margin:12px 0 5px;font-weigh
 .heroT h1{font-size:clamp(28px,7vw,44px)}.heroT p{margin:6px 0 0;opacity:.9}
 .scene.sm .heroT{opacity:0;pointer-events:none}
 .pwb{position:relative}.pwb input{padding-left:52px}.pwb button{position:absolute;left:6px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:20px;padding:8px;cursor:pointer;opacity:.75}
-.chips{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.xbtn{width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,93,108,.45);background:rgba(255,93,108,.14);color:#ff8a95;font:700 14px/1 sans-serif;display:grid;place-items:center;padding:0;cursor:pointer;order:9}
+.chips{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.srch{position:relative;margin:12px 0 4px}.srch input{width:100%;padding-inline-end:46px}.srch .xbtn{position:absolute;inset-inline-end:9px;top:50%;transform:translateY(-50%)}.srch .xbtn.hide{display:none}.srch input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.xbtn{width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,93,108,.45);background:rgba(255,93,108,.14);color:#ff8a95;font:700 14px/1 sans-serif;display:grid;place-items:center;padding:0;cursor:pointer;order:9}
 .demo{max-width:680px;margin:10px auto 0;padding:0 16px;font-size:12px;color:var(--mut)}
 </style>
 <header class="scene" id="scene">
@@ -956,19 +956,19 @@ const back='<button class="ghost" data-go="a_home" style="min-height:40px;margin
 /* الحسابات */
 V.a_req=()=>{const p=st.users.filter(u=>u.status==='pending'),ap=st.users.filter(u=>u.role==='passenger'&&u.status==='approved'),rj=st.users.filter(u=>u.status==='rejected');
   const row=(u,a)=>`<div class="it"${st.me.role==='super'?` data-us="${esc(u.uid)}" style="cursor:pointer"`:''}><div class="h"><div><b>${esc(u.name)}</b><div class="mut ltr" style="text-align:right">${esc(u.phone)}</div></div><span class="chip">${ROLE[u.role]||''}</span></div><div class="acts">${a}</div></div>`;
-  return `${back}<h2>طلبات الحسابات</h2><div class="li">${p.map(u=>row(u,`<button class="grn" data-ok="${esc(u.uid)}">موافقة</button><button class="ghost" data-no="${esc(u.uid)}">رفض</button>`)).join('')||'<p class="mut">مفيش طلبات جديدة.</p>'}</div>
+  return `${back}<h2>طلبات الحسابات</h2>${qBox('req','دوّر بالاسم أو رقم الموبايل')}<div class="li">${p.map(u=>row(u,`<button class="grn" data-ok="${esc(u.uid)}">موافقة</button><button class="ghost" data-no="${esc(u.uid)}">رفض</button>`)).join('')||'<p class="mut">مفيش طلبات جديدة.</p>'}</div>
   <h2 style="margin-top:24px">الركاب (${ap.length})</h2><div class="li">${ap.map(u=>row(u,`<button class="ghost" data-no="${esc(u.uid)}">إيقاف</button>`)).join('')||'<p class="mut">لسه مفيش ركاب.</p>'}</div>
   ${rj.length?`<h2 style="margin-top:24px">موقوفين</h2><div class="li">${rj.map(u=>row(u,`<button class="ghost" data-ok="${esc(u.uid)}">تفعيل</button>`)).join('')}</div>`:''}`};
-AFTER.a_req=()=>{AFTER.a_home();bindUserRows();document.querySelectorAll('[data-us] button').forEach(b=>b.addEventListener('click',e=>e.stopPropagation()));const up=(s,k,p,t)=>document.querySelectorAll(s).forEach(b=>b.onclick=async()=>{try{await api.updateUser(b.dataset[k],p);toast(t);if(p.status==='approved')sendPush({uid:b.dataset[k]},{title:'حسابك اتفعّل ✓',body:'تقدر تحجز كرسيك دلوقتي.',tag:'acc',url:'/'})}catch(x){toast(msg(x))}});
+AFTER.a_req=()=>{AFTER.a_home();bindUserRows();qBind('req');document.querySelectorAll('[data-us] button').forEach(b=>b.addEventListener('click',e=>e.stopPropagation()));const up=(s,k,p,t)=>document.querySelectorAll(s).forEach(b=>b.onclick=async()=>{try{await api.updateUser(b.dataset[k],p);toast(t);if(p.status==='approved')sendPush({uid:b.dataset[k]},{title:'حسابك اتفعّل ✓',body:'تقدر تحجز كرسيك دلوقتي.',tag:'acc',url:'/'})}catch(x){toast(msg(x))}});
   up('[data-ok]','ok',{status:'approved'},'اتفعّل ✓');up('[data-no]','no',{status:'rejected'},'اتوقف')};
 
 /* الفريق والصلاحيات (سوبر أدمن بس) */
 V.a_team=()=>{if(st.me.role!=='super')return '<p class="empty">الصفحة دي للسوبر أدمن بس.</p>';
   const o=['super','admin','driver','passenger'],us=st.users.filter(u=>u.status!=='pending').sort((a,b)=>o.indexOf(a.role)-o.indexOf(b.role)||String(a.name).localeCompare(b.name));
   return `${back}<h2>الفريق والصلاحيات</h2><p class="mut">دوس على أي حساب علشان تخليه أدمن أو سواق أو الاتنين مع بعض، وتحدد صلاحياته وبيانات عربيته.</p>
-  <div class="li">${us.map(userRow).join('')||'<p class="mut">لسه مفيش حسابات.</p>'}</div>`};
+  ${qBox('team','دوّر بالاسم أو رقم الموبايل')}<div class="li">${us.map(userRow).join('')||'<p class="mut">لسه مفيش حسابات.</p>'}</div>`};
 const userRow=u=>`<button class="it" data-us="${esc(u.uid)}" style="text-align:start;width:100%;display:block;min-height:0"><div class="h"><div><b>${esc(u.name)}</b>${u.uid===st.me.uid?' <span class="mut">(انت)</span>':''}<div class="mut ltr" style="text-align:right">${esc(u.phone)}</div></div><div><span class="chip ${u.role==='passenger'?'':u.driverId?'n':'o'}">${roleLabel(u)}</span>${u.status==='rejected'?' <span class="chip r">موقوف</span>':''}</div></div>${u.driverId&&drvOf(u.driverId)?`<div class="mut" style="margin-top:6px;display:flex;gap:8px;align-items:center">${plate(drvOf(u.driverId))} عربية ${esc(drvOf(u.driverId).carNo)}</div>`:''}</button>`;
-AFTER.a_team=()=>{AFTER.a_home();bindUserRows()};
+AFTER.a_team=()=>{AFTER.a_home();bindUserRows();qBind('team')};
 const bindUserRows=()=>document.querySelectorAll('[data-us]').forEach(b=>b.onclick=()=>userSheet(b.dataset.us));
 function userSheet(uid){const u=st.users.find(x=>x.uid===uid);if(!u)return;const sup=st.me.role==='super'&&uid!==st.me.uid,isA=['admin','super'].includes(u.role),isD=!!u.driverId&&u.role!=='passenger',d=drvOf(u.driverId)||{};
   const canStatus=sup||(can('users')&&u.role==='passenger');
@@ -1072,10 +1072,11 @@ V.a_bk=()=>{const ts=sortT(st.trips);let l=st.all.filter(b=>st.bf==='all'||b.tri
   if(st.bf==='pend')l=st.all.filter(b=>b.payStatus==='pending'&&b.status==='active');
   l.sort((a,b)=>ms(b.createdAt)-ms(a.createdAt));const pc=st.all.filter(b=>b.payStatus==='pending'&&b.status==='active').length;
   return `<h2>الحجوزات</h2><label for="bf">عرض</label><select id="bf"><option value="all">كل الحجوزات</option><option value="pend" ${st.bf==='pend'?'selected':''}>تحويلات مستنية تأكيد (${pc})</option>${ts.map(t=>`<option value="${esc(t.id)}" ${st.bf===t.id?'selected':''}>${T12(t.time)} · ${dLabel(t.date)} · ${t.dir==='go'?'رايح':'راجع'}</option>`).join('')}</select>
+  ${qBox('bk','دوّر بالاسم أو الموبايل أو كود الحجز')}
   ${can('bookings')&&st.all.some(bkDone)?`<button class="ghost w" id="bxAll" style="margin-top:10px">🧹 امسح كل الحجوزات اللي خلصت أو اتلغت (${st.all.filter(bkDone).length})</button>`:''}
   <div class="li">${l.map(bkItem).join('')||'<p class="mut">مفيش حجوزات.</p>'}</div>`};
 const bkDone=b=>b.status==='cancelled'||(b.trip?.date&&(b.trip.date<today()||(b.trip.date===today()&&b.trip.time<nowHM())));
-function bkItem(b){const a=b.status==='cancelled',adm=can('bookings'),fin=!a&&bkDone(b);return `<div class="it"><div class="h"><div><b>${esc(b.name)}</b> <span class="mut">كود <span class="ltr">${esc(b.code)}</span></span><div class="mut">${T12(b.trip?.time)} · ${b.trip?.dir==='go'?'رايح':'راجع'} · كراسي ${esc((b.seats||[]).join('، '))} · ${esc(b.total)} ج${b.point?' · من '+esc(b.point.name):''}</div>
+function bkItem(b){const a=b.status==='cancelled',adm=can('bookings'),fin=!a&&bkDone(b);return `<div class="it" data-s="${esc([b.phone,b.code,b.payRef].join(' '))}"><div class="h"><div><b>${esc(b.name)}</b> <span class="mut">كود <span class="ltr">${esc(b.code)}</span></span><div class="mut">${T12(b.trip?.time)} · ${b.trip?.dir==='go'?'رايح':'راجع'} · كراسي ${esc((b.seats||[]).join('، '))} · ${esc(b.total)} ج${b.point?' · من '+esc(b.point.name):''}</div>
   <div class="mut">${PAY[b.pay]||''}${b.payRef?' · رقم العملية <span class="ltr">'+esc(b.payRef)+'</span>':''}</div></div><div class="chips">${adm&&bkDone(b)?`<button class="xbtn" data-bx="${esc(b.id)}" aria-label="امسح الحجز">✕</button>`:''}${a?'<span class="chip r">ملغي</span>':fin?'<span class="chip n">خلص</span>':''}${chipP(b)} ${b.boarded?'<span class="chip g">ركب ✓</span>':''}</div></div>
   ${a?'':`<div class="acts">${adm&&b.payStatus==='pending'?`<button class="grn" data-pp="${esc(b.id)}">التحويل وصل</button><button class="ghost" data-pr="${esc(b.id)}">التحويل موصلش</button>`:''}${b.payStatus==='cash'?`<button class="grn" data-pp="${esc(b.id)}">استلمت الكاش</button>`:''}
   <a href="tel:${esc(b.phone)}" class="ltr">${esc(b.phone)}</a><a class="wa" href="${wa(b.phone)}" target="_blank" rel="noopener">${waIc} واتساب</a>${b.pickup?.lat?`<a href="${gm(b.pickup.lat,b.pickup.lng)}" target="_blank" rel="noopener">مكان الركوب</a>`:''}${/^https:\/\//.test(b.gmap||'')&&!b.pickup?`<a href="${esc(b.gmap)}" target="_blank" rel="noopener">لوكيشن جوجل</a>`:''}
@@ -1088,8 +1089,17 @@ function bkActs(root,after){
   root.querySelectorAll('[data-pr]').forEach(x=>x.onclick=async()=>{try{const bb=st.all.find(y=>y.id===x.dataset.pr);await api.updateBooking(x.dataset.pr,{payStatus:'rejected'});toast('اترفض');if(bb)sendPush({uid:bb.uid},{title:'التحويل موصلش',body:'افتح الحجز وابعت رقم العملية تاني.',tag:'pay-'+bb.id,url:'/?go=tickets'});after&&after()}catch(e){toast(msg(e))}});
   root.querySelectorAll('[data-cx]').forEach(x=>x.onclick=()=>{const b=st.all.find(y=>y.id===x.dataset.cx);
     open(`<h2>إلغاء حجز ${esc(b.name)}؟</h2><p class="mut">الكراسي ${esc(b.seats.join('، '))} هترجع فاضية.</p><button class="red w" id="yc">ألغي الحجز</button>`,()=>$('yc').onclick=async()=>{try{await api.cancelBooking(b);close();toast('اتلغى');after&&after()}catch(e){toast(msg(e))}})})}
-AFTER.a_bk=()=>{$('bf').onchange=e=>{st.bf=e.target.value;render()};bkActs($('main'))};
+AFTER.a_bk=()=>{qBind('bk');$('bf').onchange=e=>{st.bf=e.target.value;render()};bkActs($('main'))};
 
+/* ========= البحث (الحسابات والفريق والحجوزات) ========= */
+const nq=x=>String(x??'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[\u064B-\u0652ـ]/g,'').replace(/[\s\-+()]/g,'').toLowerCase();
+const qBox=(k,ph)=>`<div class="srch"><input type="search" id="q_${k}" placeholder="🔍 ${ph}" value="${esc((st.q||{})[k]||'')}" autocomplete="off" enterkeyhint="search" aria-label="${ph}"><button type="button" class="xbtn${(st.q||{})[k]?'':' hide'}" id="qx_${k}" aria-label="امسح البحث">✕</button></div><p class="mut hide" id="qn_${k}" style="text-align:center;margin:14px 0">مفيش نتايج للبحث ده.</p>`;
+function qBind(k){const i=$('q_'+k),x=$('qx_'+k);if(!i)return;st.q=st.q||{};
+  const run=()=>{const v=nq(i.value),its=[...$('main').querySelectorAll('.li .it')];let n=0;
+    its.forEach(e=>{const t=nq(e.textContent+' '+(e.dataset.s||''));const ok=!v||t.includes(v)||(/^0\d+$/.test(v)&&t.includes(v.slice(1)));e.style.display=ok?'':'none';if(ok)n++});
+    $('main').querySelectorAll('.li>p.mut').forEach(em=>em.style.display=v?'none':'');
+    $('qn_'+k)?.classList.toggle('hide',!v||n>0);x?.classList.toggle('hide',!i.value)};
+  i.oninput=()=>{st.q[k]=i.value;run()};if(x)x.onclick=()=>{i.value='';st.q[k]='';run();i.focus()};run()}
 /* التحقق */
 V.a_ver=()=>`<h2>تحقق من إيصال</h2><p class="mut">اكتب الكود اللي في إيصال الراكب.</p>
   <form class="gl" id="vf"><label for="vc">كود الحجز</label><input id="vc" class="ltr" autocomplete="off" maxlength="6" style="text-transform:uppercase;font:800 26px Alexandria,sans-serif;letter-spacing:6px;text-align:center" required><button class="pri w" style="margin-top:12px">تحقق</button></form><div id="vr" style="margin-top:12px"></div>`;
