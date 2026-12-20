@@ -1142,7 +1142,7 @@ AFTER.a_pts=()=>{AFTER.a_home();const e0=(st.points||[]).find(p=>p.id===st.editP
 /* اسم التطبيق واللوجو (سوبر أدمن) */
 let newLogo=null;
 V.a_brand=()=>{if(st.me.role!=='super')return '<p class="empty">الصفحة دي للسوبر أدمن بس.</p>';const b=st.brand,lg=newLogo??b.logo;
-  return `${back}<form class="gl" id="bf2"><h3>شكل التطبيق</h3>
+  return `${back}<div class="gl" style="margin-bottom:14px;text-align:center"><h3 style="margin-top:0">QR كود التطبيق</h3><p class="mut">اطبعه أو ابعته، وأي حد يعمله سكان يفتح التطبيق على طول ويطلعله زرار التثبيت.</p><img src="/qr.png?v=${APP_VER}" alt="QR كود التطبيق" style="width:min(100%,360px);border-radius:16px;display:block;margin:10px auto" onerror="this.outerHTML='<p class=mut>الـ QR هيظهر بعد النشر الجاي.</p>'"><div class="acts" style="justify-content:center"><a class="pbtn" href="/qr.png" download="abu-elbanat-qr.png">⬇️ نزّل الصورة</a><button class="ghost" type="button" id="qrSh">مشاركة</button></div></div><form class="gl" id="bf2"><h3>شكل التطبيق</h3>
   <label for="bN">اسم التطبيق</label><input id="bN" required maxlength="40" value="${esc(b.name||'ميكروباص الدقهلية')}">
   <label for="bH">العنوان الكبير في الصفحة الأولى</label><input id="bH" maxlength="40" value="${esc(b.heroT||'كرسيك مستنيك')}">
   <label for="bS">الجملة اللي تحت العنوان</label><input id="bS" maxlength="90" value="${esc(b.heroS||'احجز مكانك من البيت، وتابع العربية وهي جاية')}">
@@ -1150,7 +1150,7 @@ V.a_brand=()=>{if(st.me.role!=='super')return '<p class="empty">الصفحة د�
     <div style="flex:1;min-width:160px"><input type="file" id="bL" accept="image/png,image/jpeg,image/webp" style="padding-top:12px"><p class="mut" style="margin:6px 0 0">صورة مربعة أحسن. هتتصغر لوحدها.</p>${lg?'<button type="button" class="ghost" id="bR" style="min-height:40px;margin-top:6px">شيل اللوجو</button>':''}</div></div>
   <label for="bA">الحجز مقدمًا لحد كام يوم؟</label><select id="bA">${[0,1,2,3,5,7].map(n=>`<option value="${n}" ${+(b.ahead??2)===n?'selected':''}>${n?n+(n===1?' يوم':n<3?' يومين':' أيام'):'النهارده بس'}</option>`).join('')}</select>
   <button class="pri w" style="margin-top:16px">احفظ</button></form>`};
-AFTER.a_brand=()=>{AFTER.a_home();if(!$('bf2'))return;
+AFTER.a_brand=()=>{AFTER.a_home();const qs=$('qrSh');if(qs)qs.onclick=async()=>{try{const b=await (await fetch('/qr.png')).blob();const f=new File([b],'abu-elbanat-qr.png',{type:'image/png'});if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f],title:'أبو البنات للرحلات',text:'امسح الكود وافتح التطبيق'});else await navigator.share({url:location.origin+'/?src=qr',title:'أبو البنات للرحلات'})}catch(e){}};if(!$('bf2'))return;
   $('bL').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const c=document.createElement('canvas'),z=160;c.width=c.height=z;const g=c.getContext('2d'),s=Math.min(im.width,im.height);g.fillStyle='#fff';g.fillRect(0,0,z,z);g.drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,z,z);newLogo=c.toDataURL('image/jpeg',.85);URL.revokeObjectURL(u);const n=$('bN').value,h=$('bH').value,s2=$('bS').value;render();$('bN').value=n;$('bH').value=h;$('bS').value=s2};im.onerror=()=>toast('الصورة دي مش شغالة');im.src=u};
   const r=$('bR');if(r)r.onclick=()=>{newLogo='';render()};
   $('bf2').onsubmit=async e=>{e.preventDefault();try{await api.setBrand({name:$('bN').value.trim(),heroT:$('bH').value.trim(),heroS:$('bS').value.trim(),ahead:+$('bA').value,...(newLogo!==null?{logo:newLogo}:{})});newLogo=null;toast('اتحفظ ✓')}catch(x){toast(msg(x))}}};
@@ -1358,6 +1358,15 @@ $('instBtn').onclick=async()=>{if(instEvt){instEvt.prompt();try{await instEvt.us
     <li>افتح الموقع من <b>Safari</b></li><li>دوس على زرار المشاركة <b>⬆️</b> تحت</li><li>اختار <b>Add to Home Screen</b> (إضافة إلى الشاشة الرئيسية)</li><li>دوس <b>Add</b> (إضافة)</li></ol>
     <p class="mut">هتلاقي أيقونة التطبيق على الشاشة الرئيسية، وتفتحه على طول من غير اللينك.</p>`)};
 showInst();
+/* اللي فتح من الـ QR: نعرضله التثبيت على طول (المتصفح مش بيسمح يتثبّت من غير ما الشخص يدوس مرة) */
+const fromQR=new URLSearchParams(location.search).get('src')==='qr';
+const inApp=/FBAN|FBAV|Instagram|Line\/|Snapchat|WhatsApp|; wv\)|MicroMessenger/i.test(navigator.userAgent);
+function qrInstall(){if(standalone()||!$('ov').classList.contains('hide'))return;
+  const andr=/android/i.test(navigator.userAgent);
+  if(instEvt){open(`<div style="text-align:center"><img src="/img/am3-192.png" alt="" style="width:96px;height:96px;border-radius:22px;margin:4px auto 10px;display:block"><h2>ثبّت أبو البنات للرحلات</h2><p class="mut">دوسة واحدة وهيتحط على الشاشة الرئيسية زي أي تطبيق.</p><button class="pri w" id="qiY" style="min-height:56px;font-size:18px">📲 ثبّت التطبيق دلوقتي</button><button class="ghost w" id="qiN" style="margin-top:8px">بعدين</button></div>`,()=>{$('qiY').onclick=async()=>{close();$('instBtn').click()};$('qiN').onclick=close});return}
+  if(isIOS){open(`<h2>📲 ثبّت التطبيق على الآيفون</h2>${inApp||/CriOS|FxiOS/i.test(navigator.userAgent)?'<p style="color:var(--sand);font-weight:700">افتح اللينك ده من Safari الأول (دوس على ⋯ واختار Open in Safari).</p>':''}<ol style="line-height:2.1;padding-inline-start:20px;margin:14px 0"><li>دوس على زرار المشاركة <b>⬆️</b> اللي تحت</li><li>اختار <b>Add to Home Screen</b></li><li>دوس <b>Add</b></li></ol><p class="mut">وبعد كده افتحه من الأيقونة على طول.</p><button class="pri w" id="qiN">تمام</button>`,()=>$('qiN').onclick=close);return}
+  if(andr&&inApp){open(`<h2>📲 عشان تثبّت التطبيق</h2><p>افتح اللينك ده من <b>Chrome</b>: دوس على <b>⋮</b> فوق واختار <b>Open in Chrome</b>، وبعدين دوس «ثبّت التطبيق».</p><button class="pri w" id="qiN">تمام</button>`,()=>$('qiN').onclick=close)}}
+if(fromQR&&!standalone()){let tries=0;const iv=setInterval(()=>{tries++;if(instEvt||tries>8||isIOS){clearInterval(iv);setTimeout(qrInstall,st.view?0:1500)}},700)}
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!DEMO)try{navigator.serviceWorker.register('/sw.js').catch(()=>{})}catch(e){}
 
 addEventListener('keydown',e=>{if(e.key==='Escape')close()});

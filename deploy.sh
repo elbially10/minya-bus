@@ -8,5 +8,6 @@ sed -i "s/apiKey:\"\"/apiKey:\"$K\"/;s/authDomain:\"\"/authDomain:\"menyet-elnas
 grep -q "$K" public/index.html
 sed -i "s/APP_VER='__BUILD__'/APP_VER='$(date +%s)'/" public/index.html
 mkdir -p public/img; cp public/icons/icon-192.png public/img/am3-192.png; cp public/icons/icon-512.png public/img/am3-512.png; cp public/icons/maskable-512.png public/img/am3-mask.png; cp public/icons/apple-180.png public/img/am3-180.png
+python3 -c 'import qrcode' 2>/dev/null || pip3 install --user -q qrcode 2>/dev/null; python3 tools/mkqr.py >/dev/null && rsvg-convert -w 1080 public/qr.svg -o public/qr.png || echo 'QR skipped'
 firebase deploy --only hosting,firestore:rules --project menyet-elnasr --non-interactive
 git checkout -q public/index.html

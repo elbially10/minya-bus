@@ -2,3 +2,5 @@ functions/.env
 functions/.env.*
 functions/node_modules/
 public/img/
+public/qr.svg
+public/qr.png
