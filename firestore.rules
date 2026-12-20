@@ -112,9 +112,12 @@ service cloud.firestore {
         && request.resource.data.driverId == getAfter(/databases/$(database)/documents/trips/$(request.resource.data.tripId)).data.get('driverId', '');
       allow update: if can('bookings')
         || (can('trips') && only(['driverId']))
-        || (isDriver() && resource.data.driverId == myDrv() && only(['boarded','payStatus','arrived'])
+        // السواق مسؤول عن فلوس رحلته: يأكد الكاش، ويأكد أو يرفض التحويلات (ويتسجل اسمه ووقت التأكيد)
+        || (isDriver() && resource.data.driverId == myDrv() && only(['boarded','payStatus','arrived','payBy','payByName','payAt'])
             && (request.resource.data.payStatus == resource.data.payStatus
-                || (resource.data.payStatus == 'cash' && request.resource.data.payStatus == 'paid')))
+                || (resource.data.payStatus == 'cash' && request.resource.data.payStatus == 'paid')
+                || (resource.data.payStatus == 'pending' && request.resource.data.payStatus in ['paid','rejected']))
+            && (!('payBy' in request.resource.data) || request.resource.data.payBy == resource.data.get('payBy', '') || request.resource.data.payBy == request.auth.uid))
         // صاحب الحجز غيّر اسمه: الاسم الجديد يتكتب في كل حجوزاته (والقديم يتحفظ)
         || (ok() && resource.data.uid == request.auth.uid && only(['name','prevName'])
             && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 40)

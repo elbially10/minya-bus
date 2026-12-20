@@ -289,7 +289,7 @@ nav em{position:absolute;top:5px;inset-inline-end:20%;background:var(--red);colo
 .rc dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:14px 0 0;font-size:15px;border-top:2px dashed #d9cfbd;padding-top:14px}
 .rc dt{color:#6b7a7c}.rc dd{margin:0;font-weight:700;text-align:left}
 .stamp{text-align:center;margin-top:14px;padding:10px;border-radius:14px;font:800 18px Alexandria,sans-serif;animation:pop .5s .3s both}
-.stamp.g{background:#d8f4e5;color:#0c7a46}.stamp.y{background:#fff0c8;color:#7a5600}
+.stamp.g{background:#d8f4e5;color:#0c7a46}.stamp.y{background:#fff0c8;color:#7a5600}.stamp.o{background:#ffe3d3;color:#a13d12}
 .auth{max-width:460px;margin:-30px auto 0;position:relative;z-index:4}
 .err{color:var(--red);font-size:14px;margin-top:8px;min-height:1.2em}
 .cf{position:fixed;top:40%;left:50%;width:10px;height:14px;z-index:70;pointer-events:none;animation:cf 1.3s cubic-bezier(.2,.7,.4,1) forwards}
@@ -785,7 +785,7 @@ function checkout(){
   if(!pts.find(p=>p.id===st.ptSel))st.ptSel='';
   const pt=()=>pts.find(p=>p.id===st.ptSel),each=()=>pt()?+pt().price:+t.price,need=()=>pts.length&&!pt(),tot=()=>need()?0:st.whole?(pt()?carP(pt(),t):+t.price*capOf(t)):st.sel.length*each();
   const draw=()=>{const ep=st.pay!=='cash'&&!need(),val=st.pay==='instapay'?s.instapay:s.wallet;
-    $('payBox').innerHTML=Object.entries(PAY).map(([k,n])=>`<button class="pay" data-p="${k}" aria-pressed="${st.pay===k}"><i>${k==='cash'?'كاش':k==='instapay'?'IPN':'محفظة'}</i><span>${n}<small>${k==='cash'?'تدفع للسواق وانت راكب':'حوّل وابعت رقم العملية، والأدمن يأكد'}</small></span></button>`).join('')
+    $('payBox').innerHTML=Object.entries(PAY).map(([k,n])=>`<button class="pay" data-p="${k}" aria-pressed="${st.pay===k}"><i>${k==='cash'?'كاش':k==='instapay'?'IPN':'محفظة'}</i><span>${n}<small>${k==='cash'?'تدفع للسواق وانت راكب':'حوّل وابعت رقم العملية، والسواق يأكد'}</small></span></button>`).join('')
       +(ep?`<div class="payto"><div><span>حوّل <b style="color:var(--sand)">${tot()} ج</b> على:</span></div>
         <div><span class="ltr" style="font-weight:700">${esc(val||'—')}</span><button class="ghost" data-cp="${esc(val||'')}">انسخ</button></div>
         ${s.holder?`<div class="mut">باسم: ${esc(s.holder)}</div>`:''}
@@ -817,19 +817,19 @@ function checkout(){
         st.sel=[];close();confetti();go('tickets');setTimeout(()=>receipt(b),350)}catch(x){$('cE').textContent=msg(x);$('cf').disabled=false}}})}
 
 /* ========= الإيصال ========= */
-const PS={cash:['كاش عند الركوب','y'],pending:['مستني تأكيد الدفع','o'],paid:['مدفوع','g'],rejected:['الدفع مرفوض','r']};
+const PS={cash:['كاش عند الركوب','y'],pending:['مستني تأكيد السواق','o'],paid:['مدفوع','g'],rejected:['الدفع مرفوض','r']};
 const chipP=b=>b.status==='cancelled'?'<span class="chip r">ملغي</span>':`<span class="chip ${PS[b.payStatus]?.[1]||''}">${PS[b.payStatus]?.[0]||''}</span>`;
 function receipt(b){
-  if(b.payStatus==='pending'||b.payStatus==='rejected'){open(`<h2>${b.payStatus==='pending'?'الكراسي اتحجزتلك ✓':'الدفع اترفض'}</h2><p class="mut">${b.payStatus==='pending'?'الإيصال هيظهر أول ما الأدمن يأكد إن التحويل وصل.':'الأدمن مالقاش التحويل. اتأكد من رقم العملية وابعته تاني.'}</p>
+  if(b.payStatus==='rejected'){open(`<h2>الدفع اترفض</h2><p class="mut">السواق مالقاش التحويل. اتأكد من رقم العملية وابعته تاني.</p>
     <label for="nref">رقم العملية</label><input id="nref" class="ltr" value="${esc(b.payRef)}"><button class="pri w" id="sref" style="margin-top:12px">ابعت تاني</button>`,()=>{
     $('sref').onclick=async()=>{const r=$('nref').value.trim();if(r.length<4)return toast('اكتب رقم العملية');try{await api.updateBooking(b.id,{payRef:r,payStatus:'pending'});toast('اتبعت ✓');close()}catch(x){toast(msg(x))}}});return}
-  const paid=b.payStatus==='paid',d=drvOf(b.driverId);
+  const paid=b.payStatus==='paid',pend=b.payStatus==='pending',d=drvOf(b.driverId);
   open(`<div class="rc" id="rc"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><h3>إيصال حجز ميكروباص</h3><div style="font-size:13px;color:#6b7a7c">${DIR[b.trip?.dir]||''}</div></div>${plate(d)}</div>
     <div class="qr" id="qr"></div><p class="code ltr">${esc(b.code)}</p>
     <dl><dt>الاسم</dt><dd>${esc(b.name)}</dd><dt>الموبايل</dt><dd class="ltr">${esc(b.phone)}</dd><dt>اليوم</dt><dd>${esc(b.trip?.date)}</dd><dt>الميعاد</dt><dd>${T12(b.trip?.time)}</dd>
     <dt>الكراسي</dt><dd>${esc((b.seats||[]).join('، '))}</dd>${b.point?`<dt>الركوب من</dt><dd>${esc(b.point.name)}</dd>`:''}${d?`<dt>السواق</dt><dd>${esc(d.name)} · عربية ${esc(d.carNo)}</dd>`:''}<dt>الدفع</dt><dd>${PAY[b.pay]||''}</dd>${b.payRef?`<dt>رقم العملية</dt><dd class="ltr">${esc(b.payRef)}</dd>`:''}<dt>المجموع</dt><dd>${esc(b.total)} ج</dd></dl>
-    <div class="stamp ${paid?'g':'y'}">${paid?'مدفوع ✓':'مطلوب '+esc(b.total)+' ج كاش للسواق'}</div></div>
-    <p class="mut" style="text-align:center">ورّي الإيصال ده للسواق وانت راكب.</p>
+    <div class="stamp ${paid?'g':pend?'o':'y'}">${paid?'مدفوع ✓':pend?'⏳ مستني تأكيد الدفع من السواق':'مطلوب '+esc(b.total)+' ج كاش للسواق'}</div>${paid&&b.payByName?`<p style="text-align:center;font-size:12px;color:#6b7a7c;margin:6px 0 0">أكّده ${esc(b.payByName)}</p>`:''}</div>
+    <p class="mut" style="text-align:center">${pend?'أول ما السواق يأكد إن التحويل وصل، الإيصال هيتحدّث لوحده ويبقى «مدفوع ✓».':'ورّي الإيصال ده للسواق وانت راكب.'}</p>
     ${DEMO?'':'<button class="ghost w" id="prt">اطبع / احفظ PDF</button>'}`,async()=>{
     const p=$('prt');if(p)p.onclick=()=>window.print();
     try{if(!window.QRCode)await loadJS('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js');new QRCode($('qr'),{text:'MB:'+b.code,width:300,height:300,colorDark:'#0c2a31',colorLight:'#fbf6ec'})}catch(e){}})}
@@ -837,7 +837,7 @@ function receipt(b){
 V.tickets=()=>{const l=[...st.mine].sort((a,b)=>ms(b.createdAt)-ms(a.createdAt));
   return `<h2>تذاكري</h2>${notifBtn()}${l.length?'<div class="li">'+l.map((b,i)=>{const d=drvOf(b.driverId);return `<div class="it" style="animation-delay:${i*60}ms"><div class="h"><div><b>${T12(b.trip?.time)} · ${dLabel(b.trip?.date)}</b><div class="mut">${DIR[b.trip?.dir]||''} · كراسي ${esc((b.seats||[]).join('، '))}</div></div>${chipP(b)}</div>
     ${d?`<div class="mut" style="display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">${plate(d)} ${esc(d.name)}${drvPhone(d.id)?` · <a href="tel:${esc(drvPhone(d.id))}" class="ltr" style="color:var(--nile)">${esc(drvPhone(d.id))}</a> · <a class="wa" href="${wa(drvPhone(d.id))}" target="_blank" rel="noopener" style="color:#25d366">${waIc}</a>`:''}</div>`:''}
-    ${b.status==='cancelled'?'':`<div class="acts"><button class="pri" data-r="${esc(b.id)}">${b.payStatus==='pending'||b.payStatus==='rejected'?'التفاصيل':'الإيصال'}</button><button class="ghost" data-tr="${esc(b.tripId)}">العربية فين؟</button>${!b.boarded&&b.trip?.date===today()?`<button class="sand" data-ib="${esc(b.id)}">ركبت ✓</button>`:''}${b.boarded?'<span class="chip g">ركبت ✓</span>':''}</div>${cxRow(b)}`}</div>`}).join('')+'</div>':'<p class="empty">لسه محجزتش. روح على "احجز".</p>'}`};
+    ${b.status==='cancelled'?'':`<div class="acts"><button class="pri" data-r="${esc(b.id)}">${b.payStatus==='rejected'?'التفاصيل':'الإيصال'}</button><button class="ghost" data-tr="${esc(b.tripId)}">العربية فين؟</button>${!b.boarded&&b.trip?.date===today()?`<button class="sand" data-ib="${esc(b.id)}">ركبت ✓</button>`:''}${b.boarded?'<span class="chip g">ركبت ✓</span>':''}</div>${cxRow(b)}`}</div>`}).join('')+'</div>':'<p class="empty">لسه محجزتش. روح على "احجز".</p>'}`};
 AFTER.tickets=()=>{document.querySelectorAll('[data-pc]').forEach(x=>x.onclick=()=>selfCancel(st.mine.find(y=>y.id===x.dataset.pc)));document.querySelectorAll('[data-ib]').forEach(x=>x.onclick=async()=>{try{await api.updateBooking(x.dataset.ib,{boarded:true});toast('رحلة سعيدة 🚐');const bb=st.mine.find(y=>y.id===x.dataset.ib);if(bb)sendPush({driverId:bb.driverId},{title:'ركب ✓',body:(bb.name||'راكب')+' ركب العربية.',tag:'brd-'+bb.id,url:'/?go=d_home'})}catch(e){toast(msg(e))}});document.querySelectorAll('[data-r]').forEach(x=>x.onclick=()=>receipt(st.mine.find(b=>b.id===x.dataset.r)));
   document.querySelectorAll('[data-tr]').forEach(x=>x.onclick=()=>{st.track=x.dataset.tr;go('track')})};
 
@@ -975,10 +975,10 @@ function bookingSheet(id){const b=st.all.find(x=>x.id===id);if(!b)return;const i
   <dl class="kv"><dt>الكراسي</dt><dd>${esc((b.seats||[]).join('، '))}</dd><dt>الركوب من</dt><dd>${b.point?esc(b.point.name):'أول الخط'}</dd>
   <dt>طريقة الدفع</dt><dd>${PAY[b.pay]||''} ${chipP(b)}</dd><dt>المبلغ</dt><dd>${esc(b.total)} ج</dd>${b.payRef?`<dt>رقم العملية</dt><dd class="ltr">${esc(b.payRef)}</dd>`:''}
   <dt>كود الإيصال</dt><dd class="ltr">${esc(b.code)}</dd><dt>الحالة</dt><dd>${stt}</dd></dl>
-  <div class="acts">${b.payStatus==='cash'&&b.status==='active'?`<button class="grn" id="bsCash">استلمت ${esc(b.total)} ج</button>`:''}${!b.boarded&&!b.arrived?'<button class="pri" id="bsArr">وصلت عنده</button>':''}${!b.boarded?'<button class="sand" id="bsBrd">ركب</button>':''}</div>
+  <div class="acts">${b.payStatus==='pending'&&b.status==='active'?`<button class="grn" id="bsPOk">✓ التحويل وصلني</button><button class="ghost" id="bsPNo">✗ موصلش</button>`:''}${b.payStatus==='cash'&&b.status==='active'?`<button class="grn" id="bsCash">استلمت ${esc(b.total)} ج</button>`:''}${!b.boarded&&!b.arrived?'<button class="pri" id="bsArr">وصلت عنده</button>':''}${!b.boarded?'<button class="sand" id="bsBrd">ركب</button>':''}</div>
   <div class="acts"><a href="tel:${esc(b.phone)}">اتصال</a><a class="wa" href="${wa(b.phone,`أهلاً ${b.name}، أنا السواق. أنا قربت من مكانك 🚐`)}" target="_blank" rel="noopener">${waIc} واتساب</a>${b.pickup?.lat?`<a href="${gm(b.pickup.lat,b.pickup.lng)}" target="_blank" rel="noopener">مكانه على الخريطة</a>`:''}</div>`,()=>{
     const up=(id2,p,t)=>{const e=$(id2);if(e)e.onclick=async()=>{try{await api.updateBooking(b.id,p);toast(t);close();if(p.arrived)sendPush({uid:b.uid},{title:'العربية وصلت 🚐',body:'العربية عند '+(b.point?.name||'مكان ركوبك')+' دلوقتي. افتح ودوس "ركبت" لما تركب.',tag:'arr-'+b.id,url:'/?go=tickets',vib:1})}catch(x){toast(msg(x))}}};
-    up('bsCash',{payStatus:'paid'},'اتسجل الكاش ✓');up('bsArr',{arrived:Date.now()},'اتبعت للراكب إنك وصلت 🔔');up('bsBrd',{boarded:true},'ركب ✓')})}
+    const cp=(id2,ok,t)=>{const e=$(id2);if(e)e.onclick=async()=>{e.disabled=true;try{await confirmPay(b,ok);toast(t);close();soft()}catch(x){e.disabled=false;toast(msg(x))}}};cp('bsCash',true,'اتسجل الكاش ✓');cp('bsPOk',true,'اتأكد التحويل ✓');cp('bsPNo',false,'اتسجل إن التحويل موصلش');up('bsArr',{arrived:Date.now()},'اتبعت للراكب إنك وصلت 🔔');up('bsBrd',{boarded:true},'ركب ✓')})}
 function bindTripMgr(staff){
   document.querySelectorAll('[data-bs]').forEach(b=>b.onclick=()=>bookingSheet(b.dataset.bs));
   const tPu=()=>{const h=ptsFor($('tD').value).length>0;$('tPw').classList.toggle('hide',h);$('tPn').classList.toggle('hide',!h);$('tP').required=!h};$('tD').onchange=tPu;tPu();const tT=$('tT');tT.oninput=tT.onchange=()=>$('tTv').textContent=tT.value?'يعني '+T12L(tT.value):'';const pin=$('tPin');pin.onchange=()=>{$('tOnce').classList.toggle('hide',pin.checked);$('tRep').classList.toggle('hide',!pin.checked);$('tDt').required=!pin.checked};
@@ -1018,14 +1018,18 @@ function moneyCard(){const ts=myTodayTrips(),t=moneyTrip();if(!t)return '';const
   return `<div class="gl money" style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:18px">💰 فلوس رحلة ${T12(t.time)}${allMoney()&&drvOf(t.driverId)?` <small class="mut" style="font-size:13px">· ${esc(drvOf(t.driverId).name)}</small>`:''}</h3>
     ${ts.length>1?`<select id="mtS" aria-label="اختار الرحلة" style="width:auto;min-height:40px">${ts.map(x=>`<option value="${esc(x.id)}" ${x.id===t.id?'selected':''}>${T12(x.time)} · ${x.dir==='go'?'رايح':'راجع'}${allMoney()&&drvOf(x.driverId)?' · '+esc(first(drvOf(x.driverId).name)):''}</option>`).join('')}</select>`:''}</div>
     <div class="mtot"><b>${sumT(bs)}</b> ج<small>المتوقع من ${seats} ${seats===1?'كرسي':'كراسي'} محجوزة (كاش + محفظة + إنستاباي)</small></div>
-    <div class="mgrid"><button class="mbox" data-ml="el"><span>📱 دفعوا محفظة / إنستاباي</span><b>${sumT(el)} ج</b><small>${el.length} حجز · اتأكد منهم ${elOk.length}</small></button>
+    <div class="mgrid"><button class="mbox" data-ml="el"><span>📱 دفعوا محفظة / إنستاباي</span><b>${sumT(el)} ج</b><small>${el.length} حجز · اتأكد ${elOk.length}${el.length-elOk.length?` · <b style="color:var(--sun)">مستني تأكيدك ${el.filter(b=>b.payStatus==='pending').length}</b>`:''}</small></button>
     <button class="mbox" data-ml="ca"><span>💵 هيدفعوا كاش</span><b>${sumT(ca)} ج</b><small>اتحصّل ${sumT(caGot)} ج · فاضل ${sumT(ca)-sumT(caGot)} ج</small></button></div></div>`}
 function moneyList(k){const t=moneyTrip();if(!t)return;const bs=tripBks(t).filter(b=>k==='ca'?b.pay==='cash':b.pay!=='cash');
   const row=b=>`<div class="it"><div class="h"><div style="display:flex;gap:10px;align-items:center">${av(b.uid,b.name,42,1)}<div><b>${esc(b.name)}</b>${was(b)}<div class="mut">كراسي ${esc((b.seats||[]).join('، '))} · ${esc(b.total)} ج${k==='el'?' · '+(PAY[b.pay]||''):''}</div></div></div>${k==='ca'?(b.payStatus==='paid'?'<span class="chip g">اتحصّل ✓</span>':''):chipP(b)}</div>
-    ${k==='ca'&&b.payStatus!=='paid'?`<div class="acts"><button class="grn" data-mp="${esc(b.id)}">استلمت ${esc(b.total)} ج</button><a href="tel:${esc(b.phone)}">اتصال</a></div>`:''}</div>`;
-  open(`<h2>${k==='ca'?'💵 هيدفعوا كاش':'📱 دفعوا محفظة / إنستاباي'}</h2><p class="mut">رحلة ${T12(t.time)} · ${k==='ca'?'دوس «استلمت» أول ما تاخد الفلوس من الراكب.':'التحويلات اللي لسه «مستنية» الأدمن بيأكدها.'}</p>
+    ${k==='el'&&b.payRef?`<div class="mut" style="margin-top:6px">رقم العملية: <b class="ltr">${esc(b.payRef)}</b> · من <span class="ltr">${esc(b.phone)}</span></div>`:''}
+    ${payWho(b)?`<div style="margin-top:4px">${payWho(b)}</div>`:''}
+    ${k==='ca'&&b.payStatus!=='paid'?`<div class="acts"><button class="grn" data-mp="${esc(b.id)}">استلمت ${esc(b.total)} ج</button><a href="tel:${esc(b.phone)}">اتصال</a></div>`:''}
+    ${k==='el'&&b.payStatus==='pending'?`<div class="acts"><button class="grn" data-mok="${esc(b.id)}">✓ التحويل وصلني</button><button class="ghost" data-mno="${esc(b.id)}">✗ موصلش</button><a href="tel:${esc(b.phone)}">اتصال</a></div>`:''}</div>`;
+  open(`<h2>${k==='ca'?'💵 هيدفعوا كاش':'📱 دفعوا محفظة / إنستاباي'}</h2><p class="mut">رحلة ${T12(t.time)} · ${k==='ca'?'دوس «استلمت» أول ما تاخد الفلوس من الراكب.':'اتأكد من المحفظة أو إنستاباي إن المبلغ وصل برقم العملية، ودوس «وصلني». الراكب مش هيطلعله إيصال مدفوع غير لما تأكد.'}</p>
     <div class="li">${bs.map(row).join('')||'<p class="mut">مفيش حد.</p>'}</div>`,()=>{
-    document.querySelectorAll('[data-mp]').forEach(x=>x.onclick=async()=>{x.disabled=true;try{await api.updateBooking(x.dataset.mp,{payStatus:'paid'});const b=st.all.find(y=>y.id===x.dataset.mp);if(b)b.payStatus='paid';toast('اتسجل إنك استلمت ✓');moneyList(k);soft()}catch(e){x.disabled=false;toast(msg(e))}})})}
+    const act=(sel,ok,t)=>document.querySelectorAll(sel).forEach(x=>x.onclick=async()=>{const id=x.dataset.mp||x.dataset.mok||x.dataset.mno,b=st.all.find(y=>y.id===id);if(!b)return;x.disabled=true;try{await confirmPay(b,ok);toast(t);moneyList(k);soft()}catch(e){x.disabled=false;toast(msg(e))}});
+    act('[data-mp]',true,'اتسجل إنك استلمت ✓');act('[data-mok]',true,'اتأكد التحويل ✓ والراكب اتبعتله الإيصال');act('[data-mno]',false,'اتسجل إن التحويل موصلش')})}
 let mtTimer=null;
 function bindMoney(){const sel=$('mtS');if(sel)sel.onchange=()=>{st.mtSel=sel.value;render()};document.querySelectorAll('[data-ml]').forEach(b=>b.onclick=()=>moneyList(b.dataset.ml));
   clearTimeout(mtTimer);const now=Date.now(),nx=myTodayTrips().map(tripStart).find(x=>x>now);   /* أول ما ميعاد الرحلة الجاية ييجي، الحساب يتنقل عليها لوحده */
@@ -1168,16 +1172,21 @@ V.a_bk=()=>{const ts=sortT(st.trips);let l=st.all.filter(b=>st.bf==='all'||b.tri
   <div class="li">${l.map(bkItem).join('')||'<p class="mut">مفيش حجوزات.</p>'}</div>`};
 const bkDone=b=>b.status==='cancelled'||(b.trip?.date&&(b.trip.date<today()||(b.trip.date===today()&&b.trip.time<nowHM())));
 function bkItem(b){const a=b.status==='cancelled',adm=can('bookings'),fin=!a&&bkDone(b);return `<div class="it" data-s="${esc([b.phone,b.code,b.payRef].join(' '))}"><div class="h"><div><b>${esc(b.name)}</b>${was(b)} <span class="mut">كود <span class="ltr">${esc(b.code)}</span></span><div class="mut">${T12(b.trip?.time)} · ${b.trip?.dir==='go'?'رايح':'راجع'} · كراسي ${esc((b.seats||[]).join('، '))} · ${esc(b.total)} ج${b.point?' · من '+esc(b.point.name):''}</div>
-  <div class="mut">${PAY[b.pay]||''}${b.payRef?' · رقم العملية <span class="ltr">'+esc(b.payRef)+'</span>':''}</div></div><div class="chips">${adm&&bkDone(b)?`<button class="xbtn" data-bx="${esc(b.id)}" aria-label="امسح الحجز">✕</button>`:''}${a?'<span class="chip r">ملغي</span>':fin?'<span class="chip n">خلص</span>':''}${chipP(b)} ${b.boarded?'<span class="chip g">ركب ✓</span>':''}</div></div>
+  <div class="mut">${PAY[b.pay]||''}${b.payRef?' · رقم العملية <span class="ltr">'+esc(b.payRef)+'</span>':''} ${payWho(b)}</div></div><div class="chips">${adm&&bkDone(b)?`<button class="xbtn" data-bx="${esc(b.id)}" aria-label="امسح الحجز">✕</button>`:''}${a?'<span class="chip r">ملغي</span>':fin?'<span class="chip n">خلص</span>':''}${chipP(b)} ${b.boarded?'<span class="chip g">ركب ✓</span>':''}</div></div>
   ${a?'':`<div class="acts">${adm&&b.payStatus==='pending'?`<button class="grn" data-pp="${esc(b.id)}">التحويل وصل</button><button class="ghost" data-pr="${esc(b.id)}">التحويل موصلش</button>`:''}${b.payStatus==='cash'?`<button class="grn" data-pp="${esc(b.id)}">استلمت الكاش</button>`:''}
   <a href="tel:${esc(b.phone)}" class="ltr">${esc(b.phone)}</a><a class="wa" href="${wa(b.phone)}" target="_blank" rel="noopener">${waIc} واتساب</a>${b.pickup?.lat?`<a href="${gm(b.pickup.lat,b.pickup.lng)}" target="_blank" rel="noopener">مكان الركوب</a>`:''}${/^https:\/\//.test(b.gmap||'')&&!b.pickup?`<a href="${esc(b.gmap)}" target="_blank" rel="noopener">لوكيشن جوجل</a>`:''}
   ${adm?`<button class="ghost" data-cx="${esc(b.id)}">ألغي</button>`:''}</div>`}</div>`}
+/* تأكيد الدفع: السواق (أو الأدمن/السوبر أدمن) بيأكد إن الكاش أو التحويل وصل، وبيتسجل مين أكّد وإمتى */
+async function confirmPay(b,ok){const p={payStatus:ok?'paid':'rejected',payBy:st.me.uid,payByName:st.me.name,payAt:Date.now()};
+  await api.updateBooking(b.id,p);Object.assign(b,p);
+  if(b.pay!=='cash')sendPush({uid:b.uid},ok?{title:'الدفع اتأكد ✓',body:'السواق أكّد إن التحويل وصل، والإيصال بتاعك جاهز.',tag:'pay-'+b.id,url:'/?go=tickets'}:{title:'التحويل موصلش',body:'افتح الحجز وابعت رقم العملية تاني.',tag:'pay-'+b.id,url:'/?go=tickets'})}
+const payWho=b=>b.payByName&&b.payStatus!=='pending'&&b.payStatus!=='cash'?`<small class="was" style="display:inline">${b.payStatus==='paid'?'أكّده':'رفضه'}: ${esc(b.payByName)}${b.payAt?' · '+hhmm(b.payAt):''}</small>`:'';
 function bkActs(root,after){
   const delB=(ids,t)=>open(`<h2>${t}</h2><p class="mut">هتتمسح نهائي ومش هترجع، وهتختفي من تذاكر الركاب كمان.</p><button class="red w" id="ybx">امسح</button>`,()=>$('ybx').onclick=async()=>{try{await api.delBookings(ids);close();toast('اتمسحت ✓');after&&after()}catch(e){toast(msg(e))}});
   root.querySelectorAll('[data-bx]').forEach(x=>x.onclick=()=>{const b=st.all.find(y=>y.id===x.dataset.bx);if(b)delB([b.id],'امسح حجز '+esc(b.name)+'؟')});
   const ba=root.querySelector('#bxAll')||$('bxAll');if(ba)ba.onclick=()=>{const ids=st.all.filter(bkDone).map(b=>b.id);if(ids.length)delB(ids,'امسح '+ids.length+' حجز خلصوا أو اتلغوا؟')};
-  root.querySelectorAll('[data-pp]').forEach(x=>x.onclick=async()=>{try{const bb=st.all.find(y=>y.id===x.dataset.pp),was=bb?.payStatus;await api.updateBooking(x.dataset.pp,{payStatus:'paid'});toast('اتأكد الدفع ✓');if(bb&&was==='pending')sendPush({uid:bb.uid},{title:'الدفع اتأكد ✓',body:'التحويل وصل والإيصال بتاعك جاهز.',tag:'pay-'+bb.id,url:'/?go=tickets'});after&&after()}catch(e){toast(msg(e))}});
-  root.querySelectorAll('[data-pr]').forEach(x=>x.onclick=async()=>{try{const bb=st.all.find(y=>y.id===x.dataset.pr);await api.updateBooking(x.dataset.pr,{payStatus:'rejected'});toast('اترفض');if(bb)sendPush({uid:bb.uid},{title:'التحويل موصلش',body:'افتح الحجز وابعت رقم العملية تاني.',tag:'pay-'+bb.id,url:'/?go=tickets'});after&&after()}catch(e){toast(msg(e))}});
+  root.querySelectorAll('[data-pp]').forEach(x=>x.onclick=async()=>{const bb=st.all.find(y=>y.id===x.dataset.pp);if(!bb)return;try{await confirmPay(bb,true);toast('اتأكد الدفع ✓');after&&after()}catch(e){toast(msg(e))}});
+  root.querySelectorAll('[data-pr]').forEach(x=>x.onclick=async()=>{const bb=st.all.find(y=>y.id===x.dataset.pr);if(!bb)return;try{await confirmPay(bb,false);toast('اترفض');after&&after()}catch(e){toast(msg(e))}});
   root.querySelectorAll('[data-cx]').forEach(x=>x.onclick=()=>{const b=st.all.find(y=>y.id===x.dataset.cx);
     open(`<h2>تلغي حجز ${esc(b.name)}؟</h2><p class="mut">الكراسي ${esc(b.seats.join('، '))} هترجع فاضية.</p><button class="red w" id="yc">ألغي الحجز</button>`,()=>$('yc').onclick=async()=>{try{await api.cancelBooking(b);close();toast('اتلغى');after&&after()}catch(e){toast(msg(e))}})})}
 AFTER.a_bk=()=>{qBind('bk');$('bf').onchange=e=>{st.bf=e.target.value;render()};bkActs($('main'))};
