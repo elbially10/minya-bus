@@ -1006,15 +1006,17 @@ V.d_home=()=>{const d=drvOf(st.me.driverId);if(!d)return `<p class="empty">حس�
 AFTER.d_home=()=>{bindTripMgr(false);bindLiveCard();bindMoney()};
 
 /* ========= فلوس الرحلة (للسواق): بتتحسب للرحلة الحالية وتتجدد لوحدها أول ما ميعاد الرحلة اللي بعدها ييجي ========= */
-const myTodayTrips=()=>sortT(allTrips().filter(t=>t.driverId===st.me?.driverId&&t.date===today()&&!t.cancelled));
+/* السواق بيشوف رحلاته، والسوبر أدمن/الأدمن اللي معاه الحجوزات بيشوف كل رحلات النهارده بنفس الشكل */
+const allMoney=()=>st.view!=='d_home'&&can('bookings');
+const myTodayTrips=()=>sortT(allTrips().filter(t=>(allMoney()||t.driverId===st.me?.driverId)&&t.date===today()&&!t.cancelled));
 function moneyTrip(){const ts=myTodayTrips();if(!ts.length)return null;if(st.mtSel){const t=ts.find(x=>x.id===st.mtSel);if(t)return t}
   const now=Date.now(),started=ts.filter(t=>tripStart(t)<=now);return started.length?started[started.length-1]:ts[0]}
 const tripBks=t=>(st.all||[]).filter(b=>b.tripId===t.id&&b.status==='active');
 const sumT=l=>l.reduce((a,b)=>a+(+b.total||0),0);
 function moneyCard(){const ts=myTodayTrips(),t=moneyTrip();if(!t)return '';const bs=tripBks(t),seats=bs.reduce((a,b)=>a+(b.seats||[]).length,0);
   const el=bs.filter(b=>b.pay!=='cash'),ca=bs.filter(b=>b.pay==='cash'),caGot=ca.filter(b=>b.payStatus==='paid'),elOk=el.filter(b=>b.payStatus==='paid');
-  return `<div class="gl money" style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:18px">💰 فلوس رحلة ${T12(t.time)}</h3>
-    ${ts.length>1?`<select id="mtS" aria-label="اختار الرحلة" style="width:auto;min-height:40px">${ts.map(x=>`<option value="${esc(x.id)}" ${x.id===t.id?'selected':''}>${T12(x.time)} · ${x.dir==='go'?'رايح':'راجع'}</option>`).join('')}</select>`:''}</div>
+  return `<div class="gl money" style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:18px">💰 فلوس رحلة ${T12(t.time)}${allMoney()&&drvOf(t.driverId)?` <small class="mut" style="font-size:13px">· ${esc(drvOf(t.driverId).name)}</small>`:''}</h3>
+    ${ts.length>1?`<select id="mtS" aria-label="اختار الرحلة" style="width:auto;min-height:40px">${ts.map(x=>`<option value="${esc(x.id)}" ${x.id===t.id?'selected':''}>${T12(x.time)} · ${x.dir==='go'?'رايح':'راجع'}${allMoney()&&drvOf(x.driverId)?' · '+esc(first(drvOf(x.driverId).name)):''}</option>`).join('')}</select>`:''}</div>
     <div class="mtot"><b>${sumT(bs)}</b> ج<small>المتوقع من ${seats} ${seats===1?'كرسي':'كراسي'} محجوزة (كاش + محفظة + إنستاباي)</small></div>
     <div class="mgrid"><button class="mbox" data-ml="el"><span>📱 دفعوا محفظة / إنستاباي</span><b>${sumT(el)} ج</b><small>${el.length} حجز · اتأكد منهم ${elOk.length}</small></button>
     <button class="mbox" data-ml="ca"><span>💵 هيدفعوا كاش</span><b>${sumT(ca)} ج</b><small>اتحصّل ${sumT(caGot)} ج · فاضل ${sumT(ca)-sumT(caGot)} ج</small></button></div></div>`}
@@ -1027,7 +1029,7 @@ function moneyList(k){const t=moneyTrip();if(!t)return;const bs=tripBks(t).filte
 let mtTimer=null;
 function bindMoney(){const sel=$('mtS');if(sel)sel.onchange=()=>{st.mtSel=sel.value;render()};document.querySelectorAll('[data-ml]').forEach(b=>b.onclick=()=>moneyList(b.dataset.ml));
   clearTimeout(mtTimer);const now=Date.now(),nx=myTodayTrips().map(tripStart).find(x=>x>now);   /* أول ما ميعاد الرحلة الجاية ييجي، الحساب يتنقل عليها لوحده */
-  if(nx)mtTimer=setTimeout(()=>{st.mtSel=null;if(st.view==='d_home')soft()},nx-now+1000)}
+  if(nx)mtTimer=setTimeout(()=>{st.mtSel=null;if(['d_home','a_home'].includes(st.view))soft()},nx-now+1000)}
 
 /* ========= الأدمن: الرئيسية ========= */
 V.a_home=()=>{const me=st.me,td=allTrips().filter(t=>t.date===today()&&!t.cancelled),n=td.reduce((a,t)=>a+(t.taken||[]).length,0),rev=st.all.length?st.all.filter(b=>b.status==='active'&&b.trip?.date===today()).reduce((a,b)=>a+(+b.total||0),0):td.reduce((a,t)=>a+(t.taken||[]).length*t.price,0);
@@ -1036,9 +1038,9 @@ V.a_home=()=>{const me=st.me,td=allTrips().filter(t=>t.date===today()&&!t.cancel
   return `<div><h2 style="font-size:26px">لوحة التحكم</h2><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip o">${roleLabel(me)}</span>${me.role==='admin'?Object.keys(PERMS).filter(p=>me.perms?.[p]).map(p=>`<span class="chip">${PERMS[p]}</span>`).join(''):''}</div></div>
   <div class="kp"><div style="--c:var(--nile)"><b data-count="${td.length}">0</b><span>رحلات النهارده</span></div><div style="--c:var(--sand)"><b data-count="${n}">0</b><span>كراسي محجوزة</span></div><div><b data-count="${rev}">0</b><span>الفلوس المتوقعة (ج)</span></div>${can('users')?`<div style="--c:var(--red)"><b data-count="${pend}">0</b><span>حسابات مستنية</span></div>`:''}${can('bookings')?`<div style="--c:var(--grn)"><b data-count="${pp}">0</b><span>تحويلات مستنية</span></div>`:''}</div>
   ${tiles.length?`<div class="tiles">${tiles.map(([,v,t,ic,s])=>`<button class="tile" data-go="${v}"><svg viewBox="0 0 24 24">${ic}</svg><span>${t}<br><small>${esc(s)}</small></span></button>`).join('')}</div>`:''}
-  <h2 style="margin-top:22px">رحلات النهارده</h2><div class="li">${sortT(td).map(t=>{const k=(t.taken||[]).length,d=drvOf(t.driverId);return `<div class="it"><div class="h"><div><b>${T12(t.time)}</b> <span class="mut">${DIR[t.dir]}</span><div class="mut">${d?esc(d.name)+' · عربية '+esc(d.carNo):'من غير سواق'}</div></div><span class="chip n">${k}/${capOf(t)}</span></div><div class="bar"><i style="width:${k/capOf(t)*100}%"></i></div></div>`}).join('')||'<p class="mut">مفيش رحلات النهارده.</p>'}</div>`};
+  ${can('bookings')?`<div style="margin-top:18px">${moneyCard()}</div>`:''}<h2 style="margin-top:22px">رحلات النهارده</h2><div class="li">${sortT(td).map(t=>{const k=(t.taken||[]).length,d=drvOf(t.driverId);return `<div class="it"><div class="h"><div><b>${T12(t.time)}</b> <span class="mut">${DIR[t.dir]}</span><div class="mut">${d?esc(d.name)+' · عربية '+esc(d.carNo):'من غير سواق'}</div></div><span class="chip n">${k}/${capOf(t)}</span></div><div class="bar"><i style="width:${k/capOf(t)*100}%"></i></div></div>`}).join('')||'<p class="mut">مفيش رحلات النهارده.</p>'}</div>`};
 const linkDrvUids=()=>{if(!can('drivers')||!st.users.length)return;st.drivers.forEach(d=>{const u=st.users.find(x=>x.driverId===d.id&&x.role!=='passenger');if(u&&d.uid!==u.uid&&!linkDrvUids[d.id]){linkDrvUids[d.id]=1;api.saveDriver({id:d.id,uid:u.uid}).catch(()=>{delete linkDrvUids[d.id]})}})};
-AFTER.a_home=()=>{linkDrvUids();document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go))};
+AFTER.a_home=()=>{linkDrvUids();if(st.view==='a_home')bindMoney();document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go))};
 const back='<button class="ghost" data-go="a_home" style="min-height:40px;margin-bottom:12px">→ الرئيسية</button>';
 
 /* الحسابات */
