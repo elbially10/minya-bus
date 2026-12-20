@@ -601,7 +601,18 @@ const IC={img:'<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" c
 
 function nav(items){$('nav').classList.toggle('hide',!items);if(!items)return;
   $('navIn').innerHTML=items.map(([v,t,ic,n])=>`<button data-v="${v}" aria-pressed="${st.view===v||(v==='a_home'&&['a_req','a_drv','a_set','a_team','a_pts','a_brand'].includes(st.view))}"><svg viewBox="0 0 24 24">${ic}</svg>${t}${n?`<em>${n}</em>`:''}</button>`).join('')}
-function go(v){st.view=v;render();scrollTo({top:0,behavior:'smooth'})}
+/* زرار الرجوع في الموبايل/المتصفح: يرجع للصفحة اللي قبلها جوه التطبيق بدل ما يقفله */
+const okV=v=>!!V[v]&&!!st.me&&!(v[0]==='a'&&!isStaff())&&!(v==='d_home'&&!hasDrv()&&st.me.role!=='driver');
+const HS={d:0,cur:null,skip:0};
+function hSet(o,push){HS.cur=o;try{push?history.pushState(o,''):history.replaceState(o,'')}catch(e){}}
+function hReset(){HS.d=0;hSet({mb:1,v:st.home,d:0});if(st.view!==st.home){HS.d=1;hSet({mb:1,v:st.view,d:1},1)}}
+function go(v){if(v===st.view){scrollTo({top:0,behavior:'smooth'});return}
+  if(st.me&&st.home){if(v===st.home&&HS.d>0){HS.skip=1;const n=HS.d;HS.d=0;HS.cur={mb:1,v,d:0};history.go(-n)}else{HS.d++;hSet({mb:1,v,d:HS.d},1)}}
+  st.view=v;render();scrollTo({top:0,behavior:'smooth'})}
+addEventListener('popstate',e=>{if(HS.skip){HS.skip=0;return}
+  if(!$('ov').classList.contains('hide')){close();if(HS.cur)hSet(HS.cur,1);return}   /* لو في نافذة مفتوحة: الرجوع يقفلها بس */
+  const s=e.state;if(!s||!s.mb||!st.me)return;
+  const v=okV(s.v)?s.v:st.home;HS.d=s.d||0;HS.cur=s;if(v!==st.view){st.view=v;render();scrollTo({top:0})}});
 $('navIn').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)};
 
 function unsubAll(){offs.forEach(f=>{try{f()}catch(e){}});offs=[]}
@@ -632,7 +643,8 @@ async function enter(me){
     st.view='a_home'}
   else if(me.role==='driver'){if(autoOn())geoStart();offs.push(api.watchBookings(b=>{st.all=b;soft()},me.driverId||'-'));st.view='d_home'}
   else{offs.push(api.watchMine(me.uid,b=>{st.mine=b;soft();checkArrivals();cxWatch()}));st.view='book'}
-  const g=new URLSearchParams(location.search).get('go');if(g&&V[g]&&!(g[0]==='a'&&!isStaff())&&!(g==='d_home'&&!hasDrv()&&me.role!=='driver')){st.view=g;history.replaceState(null,'',location.pathname)}
+  st.home=st.view;const g=new URLSearchParams(location.search).get('go');if(g&&okV(g)){st.view=g;history.replaceState(null,'',location.pathname)}
+  hReset();
   render()}
 $('outBtn').onclick=async()=>{stopLive(true);st.authBusy=1;await api.logout();enter(null);st.authBusy=0};
 
@@ -751,7 +763,7 @@ function checkout(){
       $('cf').disabled=true;const P=pt();
       try{const me=st.me,b=await api.book({tripId:t.id,driverId:t.driverId||'',uid:me.uid,name:me.name,phone:me.phone,seats:st.sel,whole:!!st.whole,total:tot(),point:P?{id:P.id,name:P.name,price:+P.price}:null,pay:st.pay,payRef:ref,payStatus:st.pay==='cash'?'cash':'pending',status:'active',pickup:pick||null,gmap:g,code:code6(),trip:{dir:t.dir,date:t.date,time:t.time}},t.v?t:null);
         sendPush({driverId:b.driverId},{title:'حجز جديد 🎫',body:b.name+' حجز '+(b.whole?'العربية كلها':b.seats.length+' كرسي')+(b.point?.name?' من '+b.point.name:'')+' · '+dayName(b.trip.date)+' '+T12(b.trip.time),tag:'new-'+b.id,url:'/?go=d_home'});
-        st.sel=[];close();confetti();st.view='tickets';render();setTimeout(()=>receipt(b),350)}catch(x){$('cE').textContent=msg(x);$('cf').disabled=false}}})}
+        st.sel=[];close();confetti();go('tickets');setTimeout(()=>receipt(b),350)}catch(x){$('cE').textContent=msg(x);$('cf').disabled=false}}})}
 
 /* ========= الإيصال ========= */
 const PS={cash:['كاش عند الركوب','y'],pending:['مستني تأكيد الدفع','o'],paid:['مدفوع','g'],rejected:['الدفع مرفوض','r']};
