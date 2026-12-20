@@ -268,7 +268,7 @@ nav em{position:absolute;top:5px;inset-inline-end:20%;background:var(--red);colo
 .acts a{display:inline-grid;place-items:center;text-decoration:none;color:var(--nile);border:1.5px solid var(--line);font-weight:700}
 .bar{height:8px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--nile),var(--sand));border-radius:6px;transform-origin:right;animation:grow .9s cubic-bezier(.2,.8,.2,1) both}
 @keyframes grow{from{transform:scaleX(0)}}
-.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:14px 0}
+.kp [data-kpi]{cursor:pointer;transition:transform .15s,border-color .2s}.kp [data-kpi]:active{transform:scale(.97)}.kp [data-kpi]:hover{border-color:var(--sand)}.kp [data-kpi]::after{content:'‹';position:absolute;inset-inline-end:12px;top:10px;color:var(--mut);font-size:18px}.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:14px 0}
 .kp div{background:var(--gl);border:1px solid var(--line);border-radius:20px;padding:12px 14px;position:relative;overflow:hidden}
 .kp div::before{content:"";position:absolute;width:80px;height:80px;border-radius:50%;inset-inline-start:-20px;top:-30px;background:var(--c,var(--sun));opacity:.18;filter:blur(10px)}
 .kp b{display:block;font:800 30px Alexandria,sans-serif}.kp span{font-size:12.5px;color:var(--mut)}
@@ -1002,15 +1002,46 @@ function bindTripMgr(staff){
 
 /* ========= السواق ========= */
 V.d_home=()=>{const d=drvOf(st.me.driverId);if(!d)return `<p class="empty">حسابك لسه مش مربوط بعربية. كلّم السوبر أدمن.</p>`;
-  const td=allTrips().filter(t=>t.driverId===st.me.driverId&&t.date===today()&&!t.cancelled);
-  return `${drvCard(d)}<div class="kp"><div style="--c:var(--nile)"><b data-count="${td.length}">0</b><span>رحلات النهارده</span></div><div style="--c:var(--sand)"><b data-count="${td.reduce((a,t)=>a+(t.taken||[]).length,0)}">0</b><span>كراسي محجوزة</span></div><div><b data-count="${(()=>{const t=moneyTrip();return t?tripBks(t).reduce((a,b)=>a+(+b.total||0),0):0})()}">0</b><span>الفلوس المتوقعة (ج)</span></div></div>
+  const td=visTrips('mine'),tb=todayBks('mine');
+  return `${drvCard(d)}<div class="kp"><div style="--c:var(--nile)" data-kpi="trips" role="button" tabindex="0"><b data-count="${td.length}">0</b><span>رحلات النهارده</span></div><div style="--c:var(--sand)" data-kpi="seats" role="button" tabindex="0"><b data-count="${tb.reduce((a,b)=>a+(b.seats||[]).length,0)}">0</b><span>كراسي محجوزة</span></div><div data-kpi="money" role="button" tabindex="0"><b data-count="${tb.reduce((a,b)=>a+(+b.total||0),0)}">0</b><span>فلوس النهارده (ج)</span></div></div>
   ${notifBtn()}${moneyCard()}${liveCard()}${tripMgr(false)}`};
-AFTER.d_home=()=>{bindTripMgr(false);bindLiveCard();bindMoney()};
+AFTER.d_home=()=>{bindTripMgr(false);bindLiveCard();bindMoney();bindKpi('mine')};
 
+
+/* ========= خانات لوحة التحكم: لما تدوس على أي خانة تفتح تفاصيلها ========= */
+const visTrips=sc=>sortT(allTrips().filter(t=>t.date===today()&&!t.cancelled&&!t.hidden&&(sc==='all'||t.driverId===st.me?.driverId)));
+const todayBks=sc=>{const ids=new Set(visTrips(sc).map(t=>t.id));return (st.all||[]).filter(b=>b.status==='active'&&ids.has(b.tripId))};
+const canPay=b=>can('bookings')||(!!st.me?.driverId&&b.driverId===st.me.driverId);
+function personRow(b,showTrip){return `<div class="it"><div class="h"><div style="display:flex;gap:10px;align-items:center">${av(b.uid,b.name,48,1)}<div><b>${esc(b.name)}</b>${was(b)}<div class="mut">كراسي ${esc((b.seats||[]).join('، '))}${showTrip?' · '+T12(b.trip?.time):''} · ${esc(b.total)} ج · ${PAY[b.pay]||''}</div>${b.point?`<div class="mut">من ${esc(b.point.name)}</div>`:''}</div></div>${chipP(b)}</div>
+  ${b.payRef&&b.pay!=='cash'?`<div class="mut" style="margin-top:4px">رقم العملية: <b class="ltr">${esc(b.payRef)}</b> ${payWho(b)}</div>`:payWho(b)?`<div style="margin-top:4px">${payWho(b)}</div>`:''}
+  <div class="acts"><a href="tel:${esc(b.phone)}">📞 اتصال</a><a class="wa" href="${wa(b.phone)}" target="_blank" rel="noopener">${waIc} واتساب</a><button class="ghost" data-kd="${esc(b.id)}">التفاصيل</button>
+  ${canPay(b)&&b.payStatus==='pending'?`<button class="grn" data-kok="${esc(b.id)}">✓ التحويل وصل</button><button class="ghost" data-kno="${esc(b.id)}">✗ موصلش</button>`:''}${canPay(b)&&b.payStatus==='cash'?`<button class="grn" data-kok="${esc(b.id)}">استلمت ${esc(b.total)} ج</button>`:''}</div></div>`}
+const grpByTrip=(bs,sc)=>visTrips(sc).map(t=>{const l=bs.filter(b=>b.tripId===t.id);if(!l.length)return '';const d=drvOf(t.driverId);
+  return `<h3 style="margin:16px 0 6px;font-size:16px">🚐 ${T12(t.time)} · ${t.dir==='go'?'رايح':'راجع'}${sc==='all'&&d?' · '+esc(d.name):''} <span class="mut">(${l.reduce((a,b)=>a+(b.seats||[]).length,0)} كرسي · ${l.reduce((a,b)=>a+(+b.total||0),0)} ج)</span></h3><div class="li">${l.map(b=>personRow(b)).join('')}</div>`}).join('');
+function kpiSheet(k,sc,tid){const bs=todayBks(sc),sum=l=>l.reduce((a,b)=>a+(+b.total||0),0),seats=l=>l.reduce((a,b)=>a+(b.seats||[]).length,0);let h='';
+  if(k==='pend'){go('a_req');return}
+  if(k==='trips'){const ts=visTrips(sc);h=`<h2>🚐 رحلات النهارده (${ts.length})</h2><p class="mut">دوس على أي رحلة تشوف الركاب اللي فيها.</p><div class="li">${ts.map(t=>{const l=bs.filter(b=>b.tripId===t.id),d=drvOf(t.driverId);return `<button class="it" data-ktr="${esc(t.id)}" style="text-align:start;width:100%;display:block;min-height:0"><div class="h"><div><b>${T12(t.time)} · ${DIR[t.dir]}</b><div class="mut">${d?esc(d.name):'من غير سواق'}${past(t)?' · ميعادها عدّى':''}</div></div><span class="chip n">${seats(l)}/${capOf(t)}</span></div><div class="mut" style="margin-top:6px">💰 ${sum(l)} ج · ${l.length} حجز</div></button>`}).join('')||'<p class="mut">مفيش رحلات النهارده.</p>'}</div>`}
+  else if(k==='trip'){const t=allTrips().find(x=>x.id===tid);if(!t)return;const l=bs.filter(b=>b.tripId===t.id),d=drvOf(t.driverId);
+    h=`<h2>🚐 رحلة ${T12(t.time)}</h2><p class="mut">${DIR[t.dir]}${d?' · '+esc(d.name):''} · ${seats(l)}/${capOf(t)} كرسي · ${sum(l)} ج</p><div class="li">${l.map(b=>personRow(b)).join('')||'<p class="mut">لسه محدش حاجز في الرحلة دي.</p>'}</div>`}
+  else if(k==='seats')h=`<h2>💺 الكراسي المحجوزة النهارده (${seats(bs)})</h2>${grpByTrip(bs,sc)||'<p class="mut">لسه مفيش حجوزات النهارده.</p>'}`;
+  else if(k==='money'){const el=bs.filter(b=>b.pay!=='cash'),ca=bs.filter(b=>b.pay==='cash'),ok=l=>l.filter(b=>b.payStatus==='paid');
+    h=`<h2>💰 فلوس النهارده</h2><div class="mtot" style="margin:6px 0 12px"><b style="font:800 32px Alexandria,sans-serif;color:var(--sand)">${sum(bs)}</b> ج <small class="mut" style="display:block">من ${seats(bs)} كرسي في ${visTrips(sc).length} رحلة</small></div>
+    <div class="mgrid"><div class="mbox"><span>📱 محفظة / إنستاباي</span><b>${sum(el)} ج</b><small>اتأكد ${sum(ok(el))} ج · مستني ${sum(el.filter(b=>b.payStatus==='pending'))} ج</small></div><div class="mbox"><span>💵 كاش</span><b>${sum(ca)} ج</b><small>اتحصّل ${sum(ok(ca))} ج · فاضل ${sum(ca)-sum(ok(ca))} ج</small></div></div>
+    <h3 style="margin:18px 0 6px">✅ اللي دفعوا (${ok(bs).length})</h3><div class="li">${ok(bs).map(b=>personRow(b,1)).join('')||'<p class="mut">لسه محدش.</p>'}</div>
+    <h3 style="margin:18px 0 6px">⏳ لسه مدفعوش أو مستنيين تأكيد (${bs.length-ok(bs).length})</h3><div class="li">${bs.filter(b=>b.payStatus!=='paid').map(b=>personRow(b,1)).join('')||'<p class="mut">كله دفع ✓</p>'}</div>`}
+  else if(k==='pp'){const l=(st.all||[]).filter(b=>b.status==='active'&&b.payStatus==='pending').sort((a,b)=>ms(a.createdAt)-ms(b.createdAt));
+    h=`<h2>📱 تحويلات مستنية تأكيد (${l.length})</h2><p class="mut">اتأكد إن المبلغ وصل برقم العملية، ودوس «التحويل وصل».</p><div class="li">${l.map(b=>personRow(b,1)).join('')||'<p class="mut">مفيش تحويلات مستنية ✓</p>'}</div>`}
+  open(h,()=>{const sh=$('sheet');
+    sh.querySelectorAll('[data-ktr]').forEach(x=>x.onclick=()=>kpiSheet('trip',sc,x.dataset.ktr));
+    sh.querySelectorAll('[data-kd]').forEach(x=>x.onclick=()=>bookingSheet(x.dataset.kd));
+    const act=(sel,okp)=>sh.querySelectorAll(sel).forEach(x=>x.onclick=async()=>{const id=x.dataset.kok||x.dataset.kno,b=st.all.find(y=>y.id===id);if(!b)return;x.disabled=true;try{await confirmPay(b,okp);toast(okp?'اتأكد ✓':'اتسجل إنه موصلش');kpiSheet(k,sc,tid);soft()}catch(e){x.disabled=false;toast(msg(e))}});
+    act('[data-kok]',true);act('[data-kno]',false)})}
+function bindKpi(sc){document.querySelectorAll('[data-kpi]').forEach(x=>{x.onclick=()=>kpiSheet(x.dataset.kpi,sc);x.onkeydown=e=>{if(e.key==='Enter')x.click()}});
+  document.querySelectorAll('[data-kt]').forEach(x=>x.onclick=()=>kpiSheet('trip',sc,x.dataset.kt))}
 /* ========= فلوس الرحلة (للسواق): بتتحسب للرحلة الحالية وتتجدد لوحدها أول ما ميعاد الرحلة اللي بعدها ييجي ========= */
 /* السواق بيشوف رحلاته، والسوبر أدمن/الأدمن اللي معاه الحجوزات بيشوف كل رحلات النهارده بنفس الشكل */
 const allMoney=()=>st.view!=='d_home'&&can('bookings');
-const myTodayTrips=()=>sortT(allTrips().filter(t=>(allMoney()||t.driverId===st.me?.driverId)&&t.date===today()&&!t.cancelled));
+const myTodayTrips=()=>sortT(allTrips().filter(t=>(allMoney()||t.driverId===st.me?.driverId)&&t.date===today()&&!t.cancelled&&!t.hidden));
 function moneyTrip(){const ts=myTodayTrips();if(!ts.length)return null;if(st.mtSel){const t=ts.find(x=>x.id===st.mtSel);if(t)return t}
   const now=Date.now(),started=ts.filter(t=>tripStart(t)<=now);return started.length?started[started.length-1]:ts[0]}
 const tripBks=t=>(st.all||[]).filter(b=>b.tripId===t.id&&b.status==='active');
@@ -1038,15 +1069,15 @@ function bindMoney(){const sel=$('mtS');if(sel)sel.onchange=()=>{st.mtSel=sel.va
   if(nx)mtTimer=setTimeout(()=>{st.mtSel=null;if(['d_home','a_home'].includes(st.view))soft()},nx-now+1000)}
 
 /* ========= الأدمن: الرئيسية ========= */
-V.a_home=()=>{const me=st.me,td=allTrips().filter(t=>t.date===today()&&!t.cancelled),n=td.reduce((a,t)=>a+(t.taken||[]).length,0),rev=st.all.length?st.all.filter(b=>b.status==='active'&&b.trip?.date===today()).reduce((a,b)=>a+(+b.total||0),0):td.reduce((a,t)=>a+(t.taken||[]).length*t.price,0);
+V.a_home=()=>{const me=st.me,td=visTrips('all'),tb=todayBks('all'),n=can('bookings')?tb.reduce((a,b)=>a+(b.seats||[]).length,0):td.reduce((a,t)=>a+(t.taken||[]).length,0),rev=tb.reduce((a,b)=>a+(+b.total||0),0);
   const pend=st.users.filter(u=>u.status==='pending').length,pp=st.all.filter(b=>b.payStatus==='pending'&&b.status==='active').length;
   const tiles=[[can('users'),'a_req','الحسابات',IC.usr,pend?pend+' طلب جديد':'الموافقة على الركاب'],[can('drivers'),'a_drv','السواقين والعربيات',IC.wheel,st.drivers.length+' عربية'],[can('settings'),'a_set','بيانات الدفع',IC.wal,'إنستاباي والمحفظة'],[can('points'),'a_pts','أماكن الركوب والأسعار',IC.map,(st.points||[]).length+' مكان'],[me.role==='super','a_team','الفريق والصلاحيات',IC.shield,'الأدمنز والسواقين'],[me.role==='super','a_brand','اسم التطبيق واللوجو',IC.img,'والحجز مقدمًا']].filter(x=>x[0]);
   return `<div><h2 style="font-size:26px">لوحة التحكم</h2><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip o">${roleLabel(me)}</span>${me.role==='admin'?Object.keys(PERMS).filter(p=>me.perms?.[p]).map(p=>`<span class="chip">${PERMS[p]}</span>`).join(''):''}</div></div>
-  <div class="kp"><div style="--c:var(--nile)"><b data-count="${td.length}">0</b><span>رحلات النهارده</span></div><div style="--c:var(--sand)"><b data-count="${n}">0</b><span>كراسي محجوزة</span></div><div><b data-count="${rev}">0</b><span>الفلوس المتوقعة (ج)</span></div>${can('users')?`<div style="--c:var(--red)"><b data-count="${pend}">0</b><span>حسابات مستنية</span></div>`:''}${can('bookings')?`<div style="--c:var(--grn)"><b data-count="${pp}">0</b><span>تحويلات مستنية</span></div>`:''}</div>
+  <div class="kp"><div style="--c:var(--nile)" data-kpi="trips" role="button" tabindex="0"><b data-count="${td.length}">0</b><span>رحلات النهارده</span></div><div style="--c:var(--sand)" ${can('bookings')?'data-kpi="seats" role="button" tabindex="0"':''}><b data-count="${n}">0</b><span>كراسي محجوزة</span></div><div ${can('bookings')?'data-kpi="money" role="button" tabindex="0"':''}><b data-count="${rev}">0</b><span>الفلوس المتوقعة (ج)</span></div>${can('users')?`<div style="--c:var(--red)" data-kpi="pend" role="button" tabindex="0"><b data-count="${pend}">0</b><span>حسابات مستنية</span></div>`:''}${can('bookings')?`<div style="--c:var(--grn)" data-kpi="pp" role="button" tabindex="0"><b data-count="${pp}">0</b><span>تحويلات مستنية</span></div>`:''}</div>
   ${tiles.length?`<div class="tiles">${tiles.map(([,v,t,ic,s])=>`<button class="tile" data-go="${v}"><svg viewBox="0 0 24 24">${ic}</svg><span>${t}<br><small>${esc(s)}</small></span></button>`).join('')}</div>`:''}
-  ${can('bookings')?`<div style="margin-top:18px">${moneyCard()}</div>`:''}<h2 style="margin-top:22px">رحلات النهارده</h2><div class="li">${sortT(td).map(t=>{const k=(t.taken||[]).length,d=drvOf(t.driverId);return `<div class="it"><div class="h"><div><b>${T12(t.time)}</b> <span class="mut">${DIR[t.dir]}</span><div class="mut">${d?esc(d.name)+' · عربية '+esc(d.carNo):'من غير سواق'}</div></div><span class="chip n">${k}/${capOf(t)}</span></div><div class="bar"><i style="width:${k/capOf(t)*100}%"></i></div></div>`}).join('')||'<p class="mut">مفيش رحلات النهارده.</p>'}</div>`};
+  ${can('bookings')?`<div style="margin-top:18px">${moneyCard()}</div>`:''}<h2 style="margin-top:22px">رحلات النهارده</h2><div class="li">${sortT(td).map(t=>{const k=can('bookings')?tripBks(t).reduce((a,b)=>a+(b.seats||[]).length,0):(t.taken||[]).length,d=drvOf(t.driverId);return `<div class="it" ${can('bookings')?`data-kt="${esc(t.id)}" role="button" tabindex="0" style="cursor:pointer"`:''}><div class="h"><div><b>${T12(t.time)}</b> <span class="mut">${DIR[t.dir]}</span><div class="mut">${d?esc(d.name)+' · عربية '+esc(d.carNo):'من غير سواق'}</div></div><span class="chip n">${k}/${capOf(t)}</span></div><div class="bar"><i style="width:${k/capOf(t)*100}%"></i></div></div>`}).join('')||'<p class="mut">مفيش رحلات النهارده.</p>'}</div>`};
 const linkDrvUids=()=>{if(!can('drivers')||!st.users.length)return;st.drivers.forEach(d=>{const u=st.users.find(x=>x.driverId===d.id&&x.role!=='passenger');if(u&&d.uid!==u.uid&&!linkDrvUids[d.id]){linkDrvUids[d.id]=1;api.saveDriver({id:d.id,uid:u.uid}).catch(()=>{delete linkDrvUids[d.id]})}})};
-AFTER.a_home=()=>{linkDrvUids();if(st.view==='a_home')bindMoney();document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go))};
+AFTER.a_home=()=>{linkDrvUids();if(st.view==='a_home'){bindMoney();bindKpi('all')}document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go))};
 const back='<button class="ghost" data-go="a_home" style="min-height:40px;margin-bottom:12px">→ الرئيسية</button>';
 
 /* الحسابات */
