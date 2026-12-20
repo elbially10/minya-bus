@@ -623,6 +623,15 @@ function svgMap(el,opt){
 
 /* ========= الحالة ========= */
 const DEMO_SKIP_PHOTO=false;
+/* تحديث تلقائي: أي حد فاتح نسخة قديمة من التطبيق (حتى لو مفتوح من زمان أو من الأيقونة) بيتحدّث لوحده للنسخة الجديدة */
+const APP_VER='__BUILD__';
+async function checkUpdate(){if(APP_VER.startsWith('__')||!navigator.onLine)return;
+  try{const t=await (await fetch('/?chk='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_VER='(\d+)'/);
+    if(m&&m[1]!==APP_VER){const busy=()=>/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||'')||!$('ov').classList.contains('hide');
+      const go2=()=>{try{sessionStorage.setItem('mb-upd',m[1])}catch(e){}location.reload()};
+      if(sessionStorage.getItem('mb-upd')===m[1])return;   /* اتحدّث خلاص ومستني الكاش */
+      if(!busy())go2();else{toast('في تحديث جديد، هيتطبق لما تخلّص');const iv=setInterval(()=>{if(!busy()){clearInterval(iv);go2()}},3000)}}}catch(e){}}
+setTimeout(checkUpdate,2500);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});setInterval(checkUpdate,10*60e3);
 const st={me:null,view:'',trips:[],mine:[],users:[],all:[],drivers:[],dph:{},set:{},scheds:[],points:[],brand:{},day:0,ptSel:'',editPt:null,dir:'go',cur:null,sel:[],pay:'cash',pick:null,track:null,bf:'all',authTab:'login',editDrv:null};
 let offs=[],tripKey='',drvMap=null,liveMap=null,liveTrip=null,lastView='';
 const can=p=>st.me?.role==='super'||(st.me?.role==='admin'&&!!st.me.perms?.[p]);
