@@ -135,7 +135,7 @@ service cloud.firestore {
         || (ok() && resource.data.uid == request.auth.uid && only(['boarded']) && request.resource.data.boarded == true)
         || (ok() && resource.data.uid == request.auth.uid
             && resource.data.payStatus in ['pending','rejected']
-            && only(['payRef','payStatus'])
+            && only(['payRef','payStatus','proof'])
             && request.resource.data.payStatus == 'pending');
       allow delete: if can('bookings');
     }
@@ -162,6 +162,19 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['p','at'])
         && request.resource.data.p is string && request.resource.data.p.size() < 950000
         && request.resource.data.p.matches('data:image/(jpeg|png|webp);base64,.*');
+    }
+
+    // صورة التحويل: صاحب الحجز بيرفعها، ويشوفها هو وسواق الرحلة والأدمن اللي معاه الحجوزات
+    match /payProofs/{id} {
+      allow read: if signed() && (resource.data.uid == request.auth.uid || can('bookings')
+        || (isDriver() && resource.data.driverId == myDrv()));
+      allow create, update: if signed() && request.resource.data.uid == request.auth.uid
+        && get(/databases/$(database)/documents/bookings/$(id)).data.uid == request.auth.uid
+        && request.resource.data.driverId == get(/databases/$(database)/documents/bookings/$(id)).data.get('driverId', '')
+        && request.resource.data.keys().hasOnly(['p','uid','driverId','at'])
+        && request.resource.data.p is string && request.resource.data.p.size() < 900000
+        && request.resource.data.p.matches('data:image/(jpeg|png|webp);base64,.*');
+      allow delete: if can('bookings');
     }
 
     // الإعدادات: "brand" (الاسم واللوجو) للكل يشوفها والسوبر أدمن بس يعدّلها، و"pay" بصلاحية بيانات الدفع
