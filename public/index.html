@@ -52,7 +52,7 @@ label{display:block;font-size:14px;color:var(--mut);margin:12px 0 5px;font-weigh
 .pri::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);transform:translateX(-120%);animation:shine 3.2s ease-in-out infinite}
 .sand{background:var(--sand);color:#2a1a07}.ghost{background:transparent;border:1.5px solid var(--line)}.red{background:var(--red);color:#fff}.grn{background:var(--grn);color:#062016}
 .w{width:100%}.hide{display:none!important}.mut{color:var(--mut);font-size:14px}.ltr{direction:ltr;unicode-bidi:isolate}
-.was{display:block;font-size:11px;font-weight:500;color:var(--mut);opacity:.85;line-height:1.3}.was::before{content:'↺ '}.pbtn{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border-radius:16px;cursor:pointer;font-weight:700;color:#fff;background:linear-gradient(135deg,#ff8a50,#ff5f3a);box-shadow:0 8px 24px rgba(255,95,58,.35)}.avp{--z:40px;flex:none;width:var(--z);height:var(--z);min-height:0;padding:0;border-radius:50%;display:inline-grid;place-items:center;background:linear-gradient(135deg,#1d5560,#0f3a43) center/cover no-repeat;image-rendering:auto;color:#f5cf7a;font:800 calc(var(--z)*.36)/1 Alexandria,sans-serif;border:2px solid rgba(245,207,122,.55);overflow:hidden;white-space:nowrap;letter-spacing:-.5px}.avp.has{color:transparent;font-size:0}.avp.zm.has{cursor:zoom-in}#meBtn{display:inline-flex;align-items:center;gap:6px;padding-inline-start:5px}#meBtn.hide{display:none!important}.ds .avp{margin:2px 0}#lbx{position:fixed;inset:0;z-index:200;background:rgba(3,12,15,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;animation:pop .25s both;cursor:zoom-out}#lbx img{display:block;width:auto;height:auto;max-width:96vw;max-height:80vh;min-width:min(70vw,320px);border-radius:12px;object-fit:contain;background:#000;box-shadow:0 20px 60px rgba(0,0,0,.6);image-rendering:auto}#lbx.ld img{filter:blur(1px)}#lbx b{font-size:20px;color:#fff}#lbx span{font-size:13px;color:var(--mut)}#lbx.hide{display:none!important}.gl{background:var(--gl);border:1px solid var(--line);border-radius:24px;padding:18px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.was{display:block;font-size:11px;font-weight:500;color:var(--mut);opacity:.85;line-height:1.3}.was::before{content:'↺ '}.crop{position:relative;width:min(78vw,320px);aspect-ratio:1;margin:12px auto 0;overflow:hidden;border-radius:18px;background:#000;touch-action:none;cursor:grab;user-select:none}.crop img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;pointer-events:none;user-select:none}.crop .ring{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgba(3,12,15,.62);border:2px solid rgba(245,207,122,.9);pointer-events:none}.pbtn{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border-radius:16px;cursor:pointer;font-weight:700;color:#fff;background:linear-gradient(135deg,#ff8a50,#ff5f3a);box-shadow:0 8px 24px rgba(255,95,58,.35)}.avp{--z:40px;flex:none;width:var(--z);height:var(--z);min-height:0;padding:0;border-radius:50%;display:inline-grid;place-items:center;background:linear-gradient(135deg,#1d5560,#0f3a43) center/cover no-repeat;image-rendering:auto;color:#f5cf7a;font:800 calc(var(--z)*.36)/1 Alexandria,sans-serif;border:2px solid rgba(245,207,122,.55);overflow:hidden;white-space:nowrap;letter-spacing:-.5px}.avp.has{color:transparent;font-size:0}.avp.zm.has{cursor:zoom-in}#meBtn{display:inline-flex;align-items:center;gap:6px;padding-inline-start:5px}#meBtn.hide{display:none!important}.ds .avp{margin:2px 0}#lbx{position:fixed;inset:0;z-index:200;background:rgba(3,12,15,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;animation:pop .25s both;cursor:zoom-out}#lbx img{display:block;width:auto;height:auto;max-width:96vw;max-height:80vh;min-width:min(70vw,320px);border-radius:12px;object-fit:contain;background:#000;box-shadow:0 20px 60px rgba(0,0,0,.6);image-rendering:auto}#lbx.ld img{filter:blur(1px)}#lbx b{font-size:20px;color:#fff}#lbx span{font-size:13px;color:var(--mut)}#lbx.hide{display:none!important}.gl{background:var(--gl);border:1px solid var(--line);border-radius:24px;padding:18px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .chip{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:20px;background:var(--gl2);color:var(--ink);white-space:nowrap}
 .chip.g{background:rgba(63,214,143,.16);color:var(--grn)}.chip.y{background:rgba(245,207,122,.16);color:var(--sand)}.chip.r{background:rgba(255,93,108,.16);color:var(--red)}.chip.o{background:rgba(255,122,69,.18);color:#ffb08a}.chip.n{background:rgba(57,214,200,.16);color:var(--nile)}
 @keyframes shine{0%,60%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
@@ -1188,8 +1188,34 @@ const loadImg=f=>new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectUR
 function drawHQ(im,sx,sy,sw,sh,w,h){let src=im,cw=sw,ch=sh,x=sx,y=sy;
   while(cw>w*2&&ch>h*2){const c=document.createElement('canvas');c.width=Math.round(cw/2);c.height=Math.round(ch/2);const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(src,x,y,cw,ch,0,0,c.width,c.height);src=c;x=0;y=0;cw=c.width;ch=c.height}
   const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.imageSmoothingQuality='high';g.drawImage(src,x,y,cw,ch,0,0,w,h);return c}
-async function makePhotos(f){const im=await loadImg(f),W=im.naturalWidth,Hh=im.naturalHeight,s=Math.min(W,Hh);
-  const thumb=drawHQ(im,(W-s)/2,(Hh-s)/2,s,s,Math.min(400,s),Math.min(400,s)).toDataURL('image/jpeg',.9);
+
+/* قص الصورة: الشخص يحرّك ويكبّر ويحدد الجزء اللي يظهر في الدايرة (الصورة الكاملة بتتحفظ زي ما هي) */
+function cropUI(im){return new Promise(done=>{const W=im.naturalWidth,Hh=im.naturalHeight;let fin=0;const end=v=>{if(fin)return;fin=1;done(v)};
+  open(`<h2>حدد الجزء اللي يظهر في الدايرة</h2><p class="mut">حرّك الصورة بصباعك، وكبّر أو صغّر بصباعين أو بالشريط اللي تحت.</p>
+    <div class="crop" id="cB"><img id="cI" alt="" draggable="false"><div class="ring"></div></div>
+    <div style="display:flex;align-items:center;gap:10px;margin:14px 0 4px"><span aria-hidden="true">➖</span><input type="range" id="cZ" min="1" max="4" step="0.01" value="1" style="flex:1" aria-label="التكبير"><span aria-hidden="true">➕</span></div>
+    <button class="pri w" id="cOk">تمام، احفظ الصورة</button><button class="ghost w" id="cNo" style="margin-top:8px">اختار صورة تانية</button>`,()=>{
+    const B=$('cB'),I=$('cI'),Z=$('cZ');I.src=im.src;const V=()=>B.clientWidth;let min=1,s=1,x=0,y=0;
+    const clamp=()=>{const v=V();x=Math.min(0,Math.max(v-W*s,x));y=Math.min(0,Math.max(v-Hh*s,y))};
+    const draw=()=>{clamp();I.style.width=W+'px';I.style.height=Hh+'px';I.style.transform=`translate(${x}px,${y}px) scale(${s})`};
+    const zoomAt=(ns,cx,cy)=>{ns=Math.max(min,Math.min(min*4,ns));x=cx-(cx-x)*ns/s;y=cy-(cy-y)*ns/s;s=ns;Z.value=(s/min).toFixed(2);draw()};
+    const init=()=>{const v=V();min=Math.max(v/W,v/Hh);s=min;x=(v-W*s)/2;y=(v-Hh*s)/2;draw()};init();addEventListener('resize',init,{once:true});
+    const P=new Map();let last=null;
+    B.onpointerdown=e=>{B.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});last=null};
+    B.onpointermove=e=>{if(!P.has(e.pointerId))return;const r=B.getBoundingClientRect(),prev=P.get(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if(P.size===1){x+=e.clientX-prev.x;y+=e.clientY-prev.y;draw()}
+      else if(P.size===2){const [a,b]=[...P.values()],d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2-r.left,my=(a.y+b.y)/2-r.top;if(last)zoomAt(s*d/last.d,mx,my),x+=mx-last.mx,y+=my-last.my,draw();last={d,mx,my}}};
+    B.onpointerup=B.onpointercancel=e=>{P.delete(e.pointerId);last=null};
+    B.onwheel=e=>{e.preventDefault();const r=B.getBoundingClientRect();zoomAt(s*(e.deltaY<0?1.1:1/1.1),e.clientX-r.left,e.clientY-r.top)};
+    Z.oninput=()=>{const v=V();zoomAt(min*+Z.value,v/2,v/2)};
+    $('cOk').onclick=()=>{const v=V();end({sx:-x/s,sy:-y/s,sw:v/s});close()};
+    $('cNo').onclick=()=>{end(null);close();$('pF')?.click()};
+    const xx=$('xx');if(xx){const o=xx.onclick;xx.onclick=()=>{end(null);o&&o()}}
+    const obs=new MutationObserver(()=>{if($('ov').classList.contains('hide')){obs.disconnect();end(null)}});obs.observe($('ov'),{attributes:true,attributeFilter:['class']});
+  })})}
+async function makePhotos(f,crop){const im=await loadImg(f),W=im.naturalWidth,Hh=im.naturalHeight,s=Math.min(W,Hh);
+  const c=crop?await crop(im):{sx:(W-s)/2,sy:(Hh-s)/2,sw:s};if(!c){URL.revokeObjectURL(im.src);return null}
+  const z=Math.min(400,Math.round(c.sw));const thumb=drawHQ(im,c.sx,c.sy,c.sw,c.sw,z,z).toDataURL('image/jpeg',.9);
   let L=Math.min(1600,Math.max(W,Hh)),q=.92,full='';
   for(let i=0;i<8;i++){const k=L/Math.max(W,Hh);full=drawHQ(im,0,0,W,Hh,Math.round(W*k),Math.round(Hh*k)).toDataURL('image/jpeg',q);if(full.length<900000)break;if(q>.82)q-=.04;else L=Math.round(L*.85)}
   URL.revokeObjectURL(im.src);return {thumb,full:full.length<900000?full:''}}
@@ -1215,7 +1241,7 @@ V.me=()=>{const me=st.me;return `${st.needPhoto?`<div class="gl" style="margin-b
     <button class="pri w" style="margin-top:6px">غيّر الباسورد</button></form>`};
 AFTER.me=()=>{const me=st.me;getAvC(me.uid).then(p=>$('pX')?.classList.toggle('hide',!p||st.needPhoto));
   const setP=async(p,full)=>{try{await api.setAv(p,full);AVC.set(me.uid,Promise.resolve(p));AVF.set(me.uid,Promise.resolve(full||p));document.querySelectorAll('[data-av]').forEach(e=>{if(e.dataset.av===me.uid){e.dataset.done='';e.classList.remove('has');e.style.backgroundImage=''}});fillAv();$('pX')?.classList.toggle('hide',!p);toast(p?'الصورة اتحفظت ✓':'الصورة اتشالت');if(p&&st.needPhoto){st.needPhoto=0;enter(st.me)}else if(!p&&me.role!=='super'){st.needPhoto=1;render()}}catch(x){toast(msg(x))}};
-  $('pF').onchange=async e=>{const f=e.target.files[0];if(!f)return;toast('بنجهّز الصورة…');try{const r=await makePhotos(f);await setP(r.thumb,r.full)}catch(x){toast('الصورة دي مش شغالة، جرّب صورة تانية')}e.target.value=''};
+  $('pF').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=await makePhotos(f,cropUI);if(!r){e.target.value='';return}toast('بنحفظ الصورة…');await setP(r.thumb,r.full)}catch(x){toast('الصورة دي مش شغالة، جرّب صورة تانية')}e.target.value=''};
   $('pX').onclick=()=>setP('');
   $('pN').onsubmit=async e=>{e.preventDefault();const n=$('pNm').value.trim().replace(/\s+/g,' ');if(n.length<2)return toast('اكتب اسمك');if(n===me.name)return toast('ده نفس الاسم');
     try{await api.renameMe(me.name,n);st.me={...st.me,name:n,prevName:me.name};$('hello').textContent='أهلاً '+n+(me.role!=='passenger'?' · '+roleLabel(st.me):'');toast('الاسم اتغير ✓');render()}catch(x){toast(msg(x))}};
