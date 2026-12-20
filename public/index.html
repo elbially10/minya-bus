@@ -41,7 +41,7 @@ label{display:block;font-size:14px;color:var(--mut);margin:12px 0 5px;font-weigh
 .pri::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);transform:translateX(-120%);animation:shine 3.2s ease-in-out infinite}
 .sand{background:var(--sand);color:#2a1a07}.ghost{background:transparent;border:1.5px solid var(--line)}.red{background:var(--red);color:#fff}.grn{background:var(--grn);color:#062016}
 .w{width:100%}.hide{display:none!important}.mut{color:var(--mut);font-size:14px}.ltr{direction:ltr;unicode-bidi:isolate}
-.gl{background:var(--gl);border:1px solid var(--line);border-radius:24px;padding:18px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.pbtn{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border-radius:16px;cursor:pointer;font-weight:700;color:#fff;background:linear-gradient(135deg,#ff8a50,#ff5f3a);box-shadow:0 8px 24px rgba(255,95,58,.35)}.avp{--z:40px;flex:none;width:var(--z);height:var(--z);min-height:0;padding:0;border-radius:50%;display:inline-grid;place-items:center;background:linear-gradient(135deg,#1d5560,#0f3a43) center/cover no-repeat;color:#f5cf7a;font:800 calc(var(--z)*.36)/1 Alexandria,sans-serif;border:2px solid rgba(245,207,122,.55);overflow:hidden;white-space:nowrap;letter-spacing:-.5px}.avp.has{color:transparent;font-size:0}.avp.zm.has{cursor:zoom-in}#meBtn{display:inline-flex;align-items:center;gap:6px;padding-inline-start:5px}#meBtn.hide{display:none!important}.ds .avp{margin:2px 0}#lbx{position:fixed;inset:0;z-index:200;background:rgba(3,12,15,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;animation:pop .25s both;cursor:zoom-out}#lbx img{width:min(86vw,420px);aspect-ratio:1;border-radius:50%;object-fit:cover;border:3px solid var(--sand);box-shadow:0 20px 60px rgba(0,0,0,.6)}#lbx b{font-size:20px;color:#fff}#lbx span{font-size:13px;color:var(--mut)}#lbx.hide{display:none!important}.gl{background:var(--gl);border:1px solid var(--line);border-radius:24px;padding:18px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .chip{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:20px;background:var(--gl2);color:var(--ink);white-space:nowrap}
 .chip.g{background:rgba(63,214,143,.16);color:var(--grn)}.chip.y{background:rgba(245,207,122,.16);color:var(--sand)}.chip.r{background:rgba(255,93,108,.16);color:var(--red)}.chip.o{background:rgba(255,122,69,.18);color:#ffb08a}.chip.n{background:rgba(57,214,200,.16);color:var(--nile)}
 @keyframes shine{0%,60%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
@@ -123,8 +123,9 @@ label{display:block;font-size:14px;color:var(--mut);margin:12px 0 5px;font-weigh
       <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="14" fill="#ff7a45"/><path d="M8 27V17a5 5 0 0 1 5-5h15l7 8v7a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2Z" fill="#fff"/><path d="M12 15h7v6h-8v-3a3 3 0 0 1 1-3Zm9 0h6l4 6H21Z" fill="#0c2a31"/><circle cx="14" cy="30" r="3.4" fill="#0c2a31" stroke="#fff" stroke-width="2"/><circle cx="30" cy="30" r="3.4" fill="#0c2a31" stroke="#fff" stroke-width="2"/></svg></span>
       <div><b id="appName">ميكروباص الدقهلية</b><small id="hello">منية النصر ⇄ موقف السلام</small></div>
     </div>
-    <div style="display:flex;gap:6px"><button class="ghost hide" id="instBtn">📲 ثبّت التطبيق</button><button class="ghost hide" id="outBtn">خروج</button></div>
+    <div style="display:flex;gap:6px"><button class="ghost hide" id="instBtn">📲 ثبّت التطبيق</button><button class="ghost hide" id="meBtn" aria-label="حسابي"><span class="avp" id="meAv" style="--z:26px"></span>حسابي</button><button class="ghost hide" id="outBtn">خروج</button></div>
   </div></div>
+  <div id="lbx" class="hide" role="dialog" aria-label="الصورة"><img alt=""><b></b><span>دوس في أي حتة عشان تقفل</span></div>
   <div class="heroT" id="heroT"><h1 id="heroH">كرسيك مستنيك</h1><p id="heroP">احجز مكانك من البيت، وتابع العربية وهي جاية</p></div>
 </header>
 <script>(function(){try{var b=JSON.parse(localStorage.getItem('mb-brand')||'null');if(!b)return;var g=function(i){return document.getElementById(i)};
@@ -394,6 +395,9 @@ function DemoAPI(){
     async refresh(){const u=S.users.find(x=>x.uid===S.session);return u?strip(u):null},
     watchMe(uid,cb){return sub(()=>{const u=S.users.find(x=>x.uid===uid);cb(u?strip(u):null)})},
     async logout(){S.session=null;emit()},
+    async getAv(uid){return (S.av||{})[uid]||''},async setAv(p){S.av=S.av||{};if(p)S.av[S.session]=p;else delete S.av[S.session];emit()},
+    async updateMe(p){Object.assign(S.users.find(x=>x.uid===S.session),p);emit()},
+    async changePw(cur,nw){const u=S.users.find(x=>x.uid===S.session);if(u.h!==await H(cur))throw new Error('bad');if(nw.length<6)throw new Error('weak-password');u.h=await H(nw);emit()},
     watchTrips(cb){return sub(()=>cb(cp(S.trips.filter(t=>t.date>=today()))))},
     async book(b,v){let t=S.trips.find(x=>x.id===b.tripId);if(!t&&v){t={...v,taken:[]};delete t.v;S.trips.push(t)}if(!t||t.cancelled||b.seats.some(n=>t.taken.includes(n)))throw new Error('taken');t.taken=[...t.taken,...b.seats];t.seatNames={...(t.seatNames||{})};b.seats.forEach(n=>t.seatNames[n]=String(b.name).trim());const r={...b,id:id(),createdAt:Date.now()};S.bookings.push(r);emit();return cp(r)},
     watchMine(uid,cb){return sub(()=>cb(cp(S.bookings.filter(b=>b.uid===uid))))},
@@ -457,6 +461,10 @@ function FireAPI(){
     async refresh(){return auth.currentUser?prof(auth.currentUser):null},
     watchMe(uid,cb){return db.doc('users/'+uid).onSnapshot(s=>{if(s.metadata.fromCache&&!s.exists)return;const p=s.exists?{uid,...s.data()}:null;if(p&&!s.metadata.fromCache)saveMe(p);cb(p)},bad)},
     logout(){saveMe(null);return auth.signOut()},
+    async getAv(uid){const d=await db.doc('avatars/'+uid).get();return d.exists?(d.data().p||''):''},
+    setAv(p){const r=db.doc('avatars/'+auth.currentUser.uid);return p?r.set({p,at:FS.serverTimestamp()}):r.delete()},
+    updateMe(p){return db.doc('users/'+auth.currentUser.uid).update(p)},
+    async changePw(cur,nw){const u=auth.currentUser;await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,cur));await u.updatePassword(nw)},
     watchTrips(cb){return db.collection('trips').where('date','>=',today()).onSnapshot(s=>cb(list(s)),bad)},
     async book(b,v){const tr=db.doc('trips/'+b.tripId),br=db.collection('bookings').doc();
       await db.runTransaction(async tx=>{const s=await tx.get(tr);
@@ -610,6 +618,7 @@ function go(v){if(v===st.view){scrollTo({top:0,behavior:'smooth'});return}
   if(st.me&&st.home){if(v===st.home&&HS.d>0){HS.skip=1;const n=HS.d;HS.d=0;HS.cur={mb:1,v,d:0};history.go(-n)}else{HS.d++;hSet({mb:1,v,d:HS.d},1)}}
   st.view=v;render();scrollTo({top:0,behavior:'smooth'})}
 addEventListener('popstate',e=>{if(HS.skip){HS.skip=0;return}
+  if(!$('lbx').classList.contains('hide')){$('lbx').classList.add('hide');if(HS.cur)hSet(HS.cur,1);return}
   if(!$('ov').classList.contains('hide')){close();if(HS.cur)hSet(HS.cur,1);return}   /* لو في نافذة مفتوحة: الرجوع يقفلها بس */
   const s=e.state;if(!s||!s.mb||!st.me)return;
   const v=okV(s.v)?s.v:st.home;HS.d=s.d||0;HS.cur=s;if(v!==st.view){st.view=v;render();scrollTo({top:0})}});
@@ -627,7 +636,7 @@ document.addEventListener('focusout',()=>setTimeout(()=>{if(soft.p&&!/INPUT|SELE
 const sig=u=>u&&JSON.stringify([u.role,u.status,u.perms||{},u.driverId||''])
 async function enter(me){
   if(st.me&&(!me||me.uid!==st.me.uid))stopLive(true);st.me=me;unsubAll();roadPath();st.users=[];st.all=[];st.mine=[];st.autoDay=0;tripKey='';
-  $('outBtn').classList.toggle('hide',!me);
+  $('outBtn').classList.toggle('hide',!me);$('meBtn').classList.toggle('hide',!me);if(me){const a=$('meAv');a.dataset.av=me.uid;a.dataset.done='';a.textContent=ini(me.name);a.classList.remove('has');a.style.backgroundImage='';fillAv()}
   $('hello').textContent=me?('أهلاً '+me.name+(me.role!=='passenger'?' · '+roleLabel(me):'')):'منية النصر ⇄ موقف السلام';
   $('scene').classList.toggle('sm',!!me&&me.status==='approved');
   if(!me){st.view='auth';st.authTab='login';return render()}
@@ -661,7 +670,7 @@ function render(){
   [...m.children].forEach((c,i)=>c.style.setProperty('--i',i));
   if(v!==lastView){m.classList.remove('enter');m.offsetWidth;m.classList.add('enter');lastView=v;countUp()}
   else document.querySelectorAll('[data-count]').forEach(e=>e.textContent=e.dataset.count);
-  (AFTER[v]||(()=>{}))();
+  (AFTER[v]||(()=>{}))();fillAv();
   if(DEMO){$('demoNote').classList.remove('hide');$('demoNote').innerHTML=v==='auth'?'نسخة تجريبية — جرّب: سوبر أدمن <span class="ltr">01000000000</span> · أدمن <span class="ltr">01111111111</span> · سواق <span class="ltr">01222222222</span> · راكب <span class="ltr">01011122233</span> — الباسورد <span class="ltr">123456</span>':'نسخة تجريبية: البيانات أمثلة ومحفوظة على الجهاز ده بس.'}
   else $('demoNote').classList.add('hide')}
 
@@ -726,7 +735,7 @@ AFTER.book=()=>{
   const nx=$('nx');if(nx)nx.onclick=checkout};
 
 /* ========= الشيت والدفع ========= */
-function open(html,after){$('sheet').innerHTML='<button class="x ghost" id="xx" aria-label="قفل">✕</button>'+html;$('ov').classList.remove('hide');$('xx').onclick=close;after&&after()}
+function open(html,after){$('sheet').innerHTML='<button class="x ghost" id="xx" aria-label="قفل">✕</button>'+html;$('ov').classList.remove('hide');$('xx').onclick=close;after&&after();fillAv()}
 function close(){$('ov').classList.add('hide');$('sheet').innerHTML=''}
 $('ov').onclick=e=>{if(e.target===$('ov'))close()};
 function checkout(){
@@ -913,14 +922,14 @@ function tripMgr(staff){const my=st.me.driverId,mine=t=>staff||t.driverId===my;
     ${bs.length&&(!staff||can('bookings'))?seatMapDrv(bs,t):''}</div>`}).join('')||'<p class="mut">مفيش رحلات جاية.</p>'}</div>`}
 function seatMapDrv(bs,t){const by={};bs.forEach(b=>(b.seats||[]).forEach(n=>by[n]=b));
   const s=n=>{const b=by[n];if(!b)return `<div class="ds"><i>${n}</i>فاضي</div>`;const c=b.boarded?'ok':b.arrived?'arr':'wait';
-    return `<button class="ds ${c}" data-bs="${esc(b.id)}" aria-label="كرسي ${n}: ${esc(b.name)}"><i>${n}</i><b>${esc(b.name)}</b><small class="ltr">${esc(b.phone)}</small></button>`};
+    return `<button class="ds ${c}" data-bs="${esc(b.id)}" aria-label="كرسي ${n}: ${esc(b.name)}"><i>${n}</i>${av(b.uid,b.name,36,1)}<b>${esc(b.name)}</b><small class="ltr">${esc(b.phone)}</small></button>`};
   let r;if(capOf(t)===4)r=`<div class="row f">${s(1)}<div></div><div class="drv">السواق</div></div><div class="row">${s(2)}${s(3)}${s(4)}</div>`;
   else{r=`<div class="row f">${s(1)}${s(2)}<div class="drv">السواق</div></div>`;for(let k=0;k<4;k++)r+=`<div class="row">${s(3+k*3)}${s(4+k*3)}${s(5+k*3)}</div>`}
   const nb=bs.filter(b=>b.boarded).length;
   return `<div class="dv">${r}</div><div class="lg"><span class="w">مستني</span><span class="a">وصلتله</span><span class="o">ركب</span></div><p class="mut" style="text-align:center;margin:6px 0 0">ركب ${nb} من ${bs.length} حجز · دوس على أي كرسي تشوف البيانات</p>`}
 function bookingSheet(id){const b=st.all.find(x=>x.id===id);if(!b)return;const isD=st.me.role==='driver';
   const stt=b.boarded?'<span class="chip g">ركب ✓</span>':b.arrived?'<span class="chip o">وصلتله — مستني يركب</span>':'<span class="chip y">لسه مستني</span>';
-  open(`<h2>${esc(b.name)}</h2><div class="mut ltr" style="text-align:right;font-size:16px">${esc(b.phone)}</div>
+  open(`<div style="display:flex;align-items:center;gap:14px;margin-inline-end:44px">${av(b.uid,b.name,72,1)}<div><h2 style="margin:0">${esc(b.name)}</h2><div class="mut ltr" style="text-align:right;font-size:16px">${esc(b.phone)}</div></div></div>
   <dl class="kv"><dt>الكراسي</dt><dd>${esc((b.seats||[]).join('، '))}</dd><dt>الركوب من</dt><dd>${b.point?esc(b.point.name):'أول الخط'}</dd>
   <dt>طريقة الدفع</dt><dd>${PAY[b.pay]||''} ${chipP(b)}</dd><dt>المبلغ</dt><dd>${esc(b.total)} ج</dd>${b.payRef?`<dt>رقم العملية</dt><dd class="ltr">${esc(b.payRef)}</dd>`:''}
   <dt>كود الإيصال</dt><dd class="ltr">${esc(b.code)}</dd><dt>الحالة</dt><dd>${stt}</dd></dl>
@@ -967,7 +976,7 @@ const back='<button class="ghost" data-go="a_home" style="min-height:40px;margin
 
 /* الحسابات */
 V.a_req=()=>{const p=st.users.filter(u=>u.status==='pending'),ap=st.users.filter(u=>u.role==='passenger'&&u.status==='approved'),rj=st.users.filter(u=>u.status==='rejected');
-  const row=(u,a)=>`<div class="it"${st.me.role==='super'?` data-us="${esc(u.uid)}" style="cursor:pointer"`:''}><div class="h"><div><b>${esc(u.name)}</b><div class="mut ltr" style="text-align:right">${esc(u.phone)}</div></div><span class="chip">${ROLE[u.role]||''}</span></div><div class="acts">${a}</div></div>`;
+  const row=(u,a)=>`<div class="it"${st.me.role==='super'?` data-us="${esc(u.uid)}" style="cursor:pointer"`:''}><div class="h"><div style="display:flex;gap:10px;align-items:center">${av(u.uid,u.name,42)}<div><b>${esc(u.name)}</b><div class="mut ltr" style="text-align:right">${esc(u.phone)}</div></div></div><span class="chip">${ROLE[u.role]||''}</span></div><div class="acts">${a}</div></div>`;
   return `${back}<h2>طلبات الحسابات</h2>${qBox('req','دوّر بالاسم أو رقم الموبايل')}<div class="li">${p.map(u=>row(u,`<button class="grn" data-ok="${esc(u.uid)}">موافقة</button><button class="ghost" data-no="${esc(u.uid)}">رفض</button>`)).join('')||'<p class="mut">مفيش طلبات جديدة.</p>'}</div>
   <h2 style="margin-top:24px">الركاب (${ap.length})</h2><div class="li">${ap.map(u=>row(u,`<button class="ghost" data-no="${esc(u.uid)}">إيقاف</button>`)).join('')||'<p class="mut">لسه مفيش ركاب.</p>'}</div>
   ${rj.length?`<h2 style="margin-top:24px">موقوفين</h2><div class="li">${rj.map(u=>row(u,`<button class="ghost" data-ok="${esc(u.uid)}">تفعيل</button>`)).join('')}</div>`:''}`};
@@ -979,7 +988,7 @@ V.a_team=()=>{if(st.me.role!=='super')return '<p class="empty">الصفحة دي
   const o=['super','admin','driver','passenger'],us=st.users.filter(u=>u.status!=='pending').sort((a,b)=>o.indexOf(a.role)-o.indexOf(b.role)||String(a.name).localeCompare(b.name));
   return `${back}<h2>الفريق والصلاحيات</h2><p class="mut">دوس على أي حساب علشان تخليه أدمن أو سواق أو الاتنين مع بعض، وتحدد صلاحياته وبيانات عربيته.</p>
   ${qBox('team','دوّر بالاسم أو رقم الموبايل')}<div class="li">${us.map(userRow).join('')||'<p class="mut">لسه مفيش حسابات.</p>'}</div>`};
-const userRow=u=>`<button class="it" data-us="${esc(u.uid)}" style="text-align:start;width:100%;display:block;min-height:0"><div class="h"><div><b>${esc(u.name)}</b>${u.uid===st.me.uid?' <span class="mut">(انت)</span>':''}<div class="mut ltr" style="text-align:right">${esc(u.phone)}</div></div><div><span class="chip ${u.role==='passenger'?'':u.driverId?'n':'o'}">${roleLabel(u)}</span>${u.status==='rejected'?' <span class="chip r">موقوف</span>':''}</div></div>${u.driverId&&drvOf(u.driverId)?`<div class="mut" style="margin-top:6px;display:flex;gap:8px;align-items:center">${plate(drvOf(u.driverId))} عربية ${esc(drvOf(u.driverId).carNo)}</div>`:''}</button>`;
+const userRow=u=>`<button class="it" data-us="${esc(u.uid)}" style="text-align:start;width:100%;display:block;min-height:0"><div class="h"><div style="display:flex;gap:10px;align-items:center">${av(u.uid,u.name,42)}<div><b>${esc(u.name)}</b>${u.uid===st.me.uid?' <span class="mut">(انت)</span>':''}<div class="mut ltr" style="text-align:right">${esc(u.phone)}</div></div></div><div><span class="chip ${u.role==='passenger'?'':u.driverId?'n':'o'}">${roleLabel(u)}</span>${u.status==='rejected'?' <span class="chip r">موقوف</span>':''}</div></div>${u.driverId&&drvOf(u.driverId)?`<div class="mut" style="margin-top:6px;display:flex;gap:8px;align-items:center">${plate(drvOf(u.driverId))} عربية ${esc(drvOf(u.driverId).carNo)}</div>`:''}</button>`;
 AFTER.a_team=()=>{AFTER.a_home();bindUserRows();qBind('team')};
 const bindUserRows=()=>document.querySelectorAll('[data-us]').forEach(b=>b.onclick=()=>userSheet(b.dataset.us));
 function userSheet(uid){const u=st.users.find(x=>x.uid===uid);if(!u)return;const sup=st.me.role==='super'&&uid!==st.me.uid,isA=['admin','super'].includes(u.role),isD=!!u.driverId&&u.role!=='passenger',d=drvOf(u.driverId)||{};
@@ -1112,6 +1121,47 @@ function qBind(k){const i=$('q_'+k),x=$('qx_'+k);if(!i)return;st.q=st.q||{};
     $('main').querySelectorAll('.li>p.mut').forEach(em=>em.style.display=v?'none':'');
     $('qn_'+k)?.classList.toggle('hide',!v||n>0);x?.classList.toggle('hide',!i.value)};
   i.oninput=()=>{st.q[k]=i.value;run()};if(x)x.onclick=()=>{i.value='';st.q[k]='';run();i.focus()};run()}
+/* ========= الصور الشخصية ========= */
+const ini=n=>{const w=String(n||'').trim().split(/\s+/);return (w[0]?.[0]||'؟')+(w[1]?.[0]?' '+w[1][0]:'')};
+const AVC=new Map();const getAvC=uid=>{if(!uid)return Promise.resolve('');if(!AVC.has(uid))AVC.set(uid,api.getAv(uid).catch(()=>{AVC.delete(uid);return ''}));return AVC.get(uid)};
+const av=(uid,name,z,zoom)=>`<span class="avp${zoom?' zm':''}" data-av="${esc(uid||'')}" data-nm="${esc(name||'')}" style="--z:${z}px" role="img" aria-label="صورة ${esc(name||'')}">${esc(ini(name))}</span>`;
+function fillAv(){document.querySelectorAll('[data-av]').forEach(e=>{const u=e.dataset.av;if(!u||e.dataset.done===u)return;e.dataset.done=u;
+  getAvC(u).then(p=>{if(p&&e.dataset.av===u){e.style.backgroundImage=`url("${p}")`;e.classList.add('has')}})})}
+function bigPhoto(src,name){const l=$('lbx');l.querySelector('img').src=src;l.querySelector('b').textContent=name||'';l.classList.remove('hide');if(HS.cur)hSet(HS.cur,1)}
+document.addEventListener('click',e=>{const a=e.target.closest('.avp.zm.has');if(!a)return;e.preventDefault();e.stopPropagation();getAvC(a.dataset.av).then(p=>p&&bigPhoto(p,a.dataset.nm))},true);
+$('lbx').onclick=()=>{$('lbx').classList.add('hide');if(history.state?.mb&&HS.cur)history.back()};
+$('meBtn').onclick=()=>go('me');
+const squareJpg=(f,z=320)=>new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=z;const g=c.getContext('2d'),s=Math.min(im.width,im.height);g.fillStyle='#fff';g.fillRect(0,0,z,z);g.drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,z,z);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82))};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('img'))};im.src=u});
+
+/* ========= حسابي ========= */
+V.me=()=>{const me=st.me;return `<h2>حسابي</h2>
+  <div class="gl" style="text-align:center">
+    <div style="display:flex;justify-content:center">${av(me.uid,me.name,132,1)}</div>
+    <div class="acts" style="justify-content:center;margin-top:12px"><label class="pbtn" for="pF">📷 غيّر الصورة</label><input type="file" id="pF" accept="image/*" class="hide"><button class="ghost hide" id="pX" type="button">شيل الصورة</button></div>
+    <p class="mut" style="margin-top:8px">${me.role==='passenger'?'الصورة دي بتظهر للسواق والأدمن على كرسيك في الحجز.':'دوس على الصورة عشان تشوفها كبيرة.'}</p></div>
+  <form class="gl" id="pN" style="margin-top:14px"><h3 style="margin:0 0 6px;font-size:17px">بياناتي</h3>
+    <label for="pNm">الاسم</label><input id="pNm" value="${esc(me.name)}" minlength="2" maxlength="40" required autocomplete="name">
+    <label for="pPh">رقم الموبايل</label><input id="pPh" class="ltr" value="${esc(me.phone)}" disabled style="opacity:.65">
+    <p class="mut" style="margin:6px 0 0">🔒 رقم الموبايل هو اللي بتدخل بيه، فمينفعش يتغير.</p>
+    <button class="pri w" style="margin-top:12px">احفظ الاسم</button></form>
+  <form class="gl" id="pW" style="margin-top:14px"><h3 style="margin:0 0 6px;font-size:17px">تغيير الباسورد</h3>
+    <input type="text" autocomplete="username" value="${esc(me.phone)}" class="hide" aria-hidden="true" tabindex="-1">
+    <label for="pW0">الباسورد الحالي</label><input id="pW0" type="password" autocomplete="current-password" required>
+    <label for="pW1">الباسورد الجديد</label><input id="pW1" type="password" autocomplete="new-password" minlength="6" required>
+    <label for="pW2">اكتب الباسورد الجديد تاني</label><input id="pW2" type="password" autocomplete="new-password" minlength="6" required>
+    <p class="mut" id="pWE" style="color:var(--red);min-height:1em;margin:6px 0 0"></p>
+    <button class="pri w" style="margin-top:6px">غيّر الباسورد</button></form>`};
+AFTER.me=()=>{const me=st.me;getAvC(me.uid).then(p=>$('pX')?.classList.toggle('hide',!p));
+  const setP=async p=>{try{await api.setAv(p);AVC.set(me.uid,Promise.resolve(p));document.querySelectorAll('[data-av]').forEach(e=>{if(e.dataset.av===me.uid){e.dataset.done='';e.classList.remove('has');e.style.backgroundImage=''}});fillAv();$('pX')?.classList.toggle('hide',!p);toast(p?'الصورة اتحفظت ✓':'الصورة اتشالت')}catch(x){toast(msg(x))}};
+  $('pF').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await setP(await squareJpg(f))}catch(x){toast('الصورة دي مش شغالة، جرّب صورة تانية')}e.target.value=''};
+  $('pX').onclick=()=>setP('');
+  $('pN').onsubmit=async e=>{e.preventDefault();const n=$('pNm').value.trim().replace(/\s+/g,' ');if(n.length<2)return toast('اكتب اسمك');if(n===me.name)return toast('ده نفس الاسم');
+    try{await api.updateMe({name:n});st.me={...st.me,name:n};$('hello').textContent='أهلاً '+n+(me.role!=='passenger'?' · '+roleLabel(st.me):'');toast('الاسم اتغير ✓');render()}catch(x){toast(msg(x))}};
+  $('pW').onsubmit=async e=>{e.preventDefault();const E=$('pWE'),a=$('pW1').value,b=$('pW2').value;E.textContent='';
+    if(a.length<6){E.textContent='الباسورد الجديد لازم 6 حروف أو أرقام على الأقل';return}if(a!==b){E.textContent='الباسورد الجديد مش زي بعضه في الخانتين';return}
+    const btn=e.submitter;if(btn)btn.disabled=true;
+    try{await api.changePw($('pW0').value,a);$('pW').reset();toast('الباسورد اتغير ✓')}catch(x){E.textContent=/invalid-credential|wrong-password|bad/.test(String(x?.code||x?.message))?'الباسورد الحالي غلط':msg(x)}finally{if(btn)btn.disabled=false}}};
+
 /* التحقق */
 V.a_ver=()=>`<h2>تحقق من إيصال</h2><p class="mut">اكتب الكود اللي في إيصال الراكب.</p>
   <form class="gl" id="vf"><label for="vc">كود الحجز</label><input id="vc" class="ltr" autocomplete="off" maxlength="6" style="text-transform:uppercase;font:800 26px Alexandria,sans-serif;letter-spacing:6px;text-align:center" required><button class="pri w" style="margin-top:12px">تحقق</button></form><div id="vr" style="margin-top:12px"></div>`;

@@ -22,7 +22,10 @@ service cloud.firestore {
         && request.resource.data.status == 'pending'
         && request.resource.data.name is string && request.resource.data.name.size() > 1;
       allow update: if (isSuper() && uid != request.auth.uid)
-        || (can('users') && resource.data.role == 'passenger' && only(['status']));
+        || (can('users') && resource.data.role == 'passenger' && only(['status']))
+        // أي حد يغيّر اسمه بس من "حسابي" (الرقم والدور والحالة مينفعش)
+        || (signed() && request.auth.uid == uid && only(['name'])
+            && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 40);
       allow delete: if isSuper() && uid != request.auth.uid;
     }
 
@@ -122,6 +125,16 @@ service cloud.firestore {
             && only(['payRef','payStatus'])
             && request.resource.data.payStatus == 'pending');
       allow delete: if can('bookings');
+    }
+
+    // الصور الشخصية: صاحبها يحطها أو يشيلها، والسواق والأدمن يشوفوها
+    match /avatars/{uid} {
+      allow read: if signed() && (request.auth.uid == uid || can('users') || can('bookings') || can('trips') || isDriver());
+      allow delete: if signed() && request.auth.uid == uid;
+      allow create, update: if signed() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['p','at'])
+        && request.resource.data.p is string && request.resource.data.p.size() < 200000
+        && request.resource.data.p.matches('data:image/(jpeg|png|webp);base64,.*');
     }
 
     // الإعدادات: "brand" (الاسم واللوجو) للكل يشوفها والسوبر أدمن بس يعدّلها، و"pay" بصلاحية بيانات الدفع
