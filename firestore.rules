@@ -24,7 +24,7 @@ service cloud.firestore {
       allow update: if (isSuper() && uid != request.auth.uid)
         || (can('users') && resource.data.role == 'passenger' && only(['status']))
         // أي حد يغيّر اسمه بس من "حسابي" (الرقم والدور والحالة مينفعش)
-        || (signed() && request.auth.uid == uid && only(['name'])
+        || (signed() && request.auth.uid == uid && only(['name','prevName'])
             && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 40);
       allow delete: if isSuper() && uid != request.auth.uid;
     }
@@ -113,6 +113,9 @@ service cloud.firestore {
         || (isDriver() && resource.data.driverId == myDrv() && only(['boarded','payStatus','arrived'])
             && (request.resource.data.payStatus == resource.data.payStatus
                 || (resource.data.payStatus == 'cash' && request.resource.data.payStatus == 'paid')))
+        // صاحب الحجز غيّر اسمه: الاسم الجديد يتكتب في كل حجوزاته (والقديم يتحفظ)
+        || (ok() && resource.data.uid == request.auth.uid && only(['name','prevName'])
+            && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 40)
         // الراكب: يلغي حجزه بنفسه خلال 8 ساعات من وقت الحجز (ولسه ماركبش)
         || (ok() && resource.data.uid == request.auth.uid && only(['status','cancelledAt'])
             && resource.data.status == 'active' && request.resource.data.status == 'cancelled'
