@@ -328,7 +328,7 @@ const T12=v=>{if(!v)return '';const[h,m]=String(v).split(':').map(Number);return
 const T12L=v=>{const h=+String(v).split(':')[0];return T12(v)+' ('+(h<4?'بعد نص الليل':h<12?'الصبح':h<17?'الضهر':h<20?'المغرب':'بالليل')+')'};
 const past=t=>t.date===today()&&t.time<nowHM();
 const nowHM=()=>{const d=new Date(Date.now()-15*60000);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const PERMS={users:'الموافقة على حسابات الركاب',points:'أماكن الركوب والأسعار',trips:'كل الرحلات ومشاركة اللوكيشن',bookings:'الحجوزات وتأكيد الدفع والتأكد من الإيصالات',drivers:'السواقين والعربيات',settings:'بيانات الدفع',del:'مسح حسابات الركاب خالص'};
+const PERMS={users:'الموافقة على حسابات الركاب',points:'أماكن الركوب والأسعار',trips:'كل الرحلات ومشاركة اللوكيشن',bookings:'الحجوزات وتأكيد الدفع والتأكد من الإيصالات',drivers:'السواقين والعربيات',settings:'بيانات الدفع',del:'مسح حسابات الركاب خالص',clean:'مسح الرحلات اللي ميعادها عدّى'};
 const ROLE={super:'سوبر أدمن',admin:'أدمن',driver:'سواق',passenger:'راكب'};
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -955,9 +955,9 @@ function tripForm(staff){return `<form class="gl" id="tf"><h3>رحلة جديد�
 function tripMgr(staff){const my=st.me.driverId,mine=t=>staff||t.driverId===my;
   const sc=st.scheds.filter(mine).sort((a,b)=>a.time.localeCompare(b.time)),ts=sortT(allTrips().filter(t=>mine(t)&&!t.hidden));
   return `${tripForm(staff)}
-  <h2 style="margin-top:22px">الرحلات المثبتة</h2><div class="li">${sc.map(s=>{const d=drvOf(s.driverId);return `<div class="it"><div class="h"><div><b>${T12(s.time)}</b> <span class="mut">${DIR[s.dir]}</span><div class="mut">${esc(daysTxt(s.days))} · ${prTxt(s)}${staff?' · '+(d?esc(d.name):'من غير سواق'):''}</div></div>${s.active===false?'<span class="chip r">متوقفة</span>':'<span class="chip g">شغالة</span>'}</div>
+  <h2 style="margin-top:22px">الرحلات المثبتة</h2><div class="li">${sc.map(s=>{const d=drvOf(s.driverId);return `<div class="it"><div class="h"><div><b>${T12(s.time)}</b> <span class="mut">${DIR[s.dir]}</span><div class="mut">${esc(daysTxt(s.days))}${staff?' · '+(d?esc(d.name):'من غير سواق'):''}</div></div>${s.active===false?'<span class="chip r">متوقفة</span>':'<span class="chip g">شغالة</span>'}</div>
     <div class="acts"><button class="ghost" data-sp="${esc(s.id)}">${s.active===false?'شغّلها تاني':'وقّفها مؤقتًا'}</button><button class="ghost" data-sx="${esc(s.id)}">امسح</button></div></div>`}).join('')||'<p class="mut">مفيش رحلات مثبتة. علّم على "ثبّت الرحلة" وانت بتضيف.</p>'}</div>
-  <h2 style="margin-top:22px">الرحلات الجاية</h2><div class="li">${ts.map(t=>{const k=(t.taken||[]).length,bs=st.all.filter(b=>b.tripId===t.id&&b.status==='active');return `<div class="it" ${t.cancelled||past(t)?'style="opacity:.6"':''}><div class="h"><div><b>${T12(t.time)} · ${dayName(t.date)}</b><div class="mut">${DIR[t.dir]} · ${prTxt(t)}</div></div><div class="chips">${(t.cancelled||past(t))&&!k?`<button class="xbtn" data-x="${esc(t.id)}" aria-label="شيل الرحلة من القايمة">✕</button>`:''}${past(t)&&!t.cancelled?'<span class="chip r">ميعادها عدّى</span> ':''}${t.schedId?'<span class="chip y">مثبتة</span> ':''}${t.cancelled?'<span class="chip r">ملغية</span>':`<span class="chip n">${k}/${capOf(t)}</span>`}</div></div>
+  <h2 style="margin-top:22px">الرحلات الجاية</h2><div class="li">${ts.map(t=>{const k=(t.taken||[]).length,bs=st.all.filter(b=>b.tripId===t.id&&b.status==='active');return `<div class="it" ${t.cancelled||past(t)?'style="opacity:.6"':''}><div class="h"><div><b>${T12(t.time)} · ${dayName(t.date)}</b><div class="mut">${DIR[t.dir]}</div></div><div class="chips">${(t.cancelled||past(t))&&(!k||canClean(t))?`<button class="xbtn" data-x="${esc(t.id)}" aria-label="شيل الرحلة من القايمة">✕</button>`:''}${past(t)&&!t.cancelled?'<span class="chip r">ميعادها عدّى</span> ':''}${t.schedId?'<span class="chip y">مثبتة</span> ':''}${t.cancelled?'<span class="chip r">ملغية</span>':`<span class="chip n">${k}/${capOf(t)}</span>`}</div></div>
     <div class="bar"><i style="width:${k/capOf(t)*100}%"></i></div><div class="mut" data-lvt="${esc(t.id)}"></div>
     ${staff?`<label for="as_${esc(t.id)}">السواق</label><select id="as_${esc(t.id)}" data-as="${esc(t.id)}">${drvOpts(t.driverId)}</select>`:''}
     <div class="acts">${t.cancelled?`<button class="ghost" data-cn="${esc(t.id)}" data-on="1">رجّع الرحلة</button>`:liveBtn(t)+(k?'':`<button class="ghost" data-cn="${esc(t.id)}">ألغي اليوم ده</button>`)}${!t.schedId&&!k?`<button class="ghost" data-dl="${esc(t.id)}">امسح</button>`:''}${staff&&can('bookings')&&k?`<button class="ghost" data-bk="${esc(t.id)}">الحجوزات</button>`:''}</div>
@@ -987,7 +987,9 @@ function bindTripMgr(staff){
       else{await api.addTrip({...f,date:$('tDt').value});toast('الرحلة اتضافت ✓')}$('tT').value=''}catch(x){toast(msg(x))}};
   document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=async()=>{const s=st.scheds.find(x=>x.id===b.dataset.sp);try{await api.saveSchedule({id:s.id,active:s.active===false})}catch(x){toast(msg(x))}});
   document.querySelectorAll('[data-sx]').forEach(b=>b.onclick=()=>open(`<h2>تمسح الرحلة المثبتة؟</h2><p class="mut">مش هتتكرر تاني. الرحلات اللي اتحجز فيها قبل كده هتفضل زي ما هي.</p><button class="red w" id="yd">امسح</button>`,()=>$('yd').onclick=async()=>{try{await api.delSchedule(b.dataset.sx);close();toast('اتمسحت')}catch(x){toast(msg(x))}}));
-  document.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{const t=allTrips().find(x=>x.id===b.dataset.x);if(!t)return;b.disabled=true;
+  document.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{const t=allTrips().find(x=>x.id===b.dataset.x);if(!t)return;
+    const k=(t.taken||[]).length;if(k){open(`<h2>تشيل رحلة ${T12(t.time)}؟</h2><p class="mut">ميعادها عدّى وفيها ${k} ${k===1?'كرسي محجوز':'كراسي محجوزة'}. هتختفي من قايمة الرحلات، وحجوزاتها هتفضل موجودة في الحجوزات والحسابات.</p><button class="red w" id="yx">أيوه شيلها</button>`,()=>$('yx').onclick=async()=>{try{await api.ensureTrip(t,{hidden:true});close();toast('اتشالت ✓')}catch(x){toast(msg(x))}});return}
+    b.disabled=true;
     try{const live=t.schedId&&st.scheds.some(x=>x.id===t.schedId&&x.active!==false);
       if(!t.v&&!live)await api.delTrip(t.id);else await api.ensureTrip(t,{cancelled:true,hidden:true});toast('اتشالت ✓')}catch(x){b.disabled=false;toast(msg(x))}});
   document.querySelectorAll('[data-cn]').forEach(b=>b.onclick=async()=>{const t=allTrips().find(x=>x.id===b.dataset.cn);try{await api.ensureTrip(t,{cancelled:!b.dataset.on});toast(b.dataset.on?'الرحلة رجعت ✓':'اتلغت رحلة اليوم ده')}catch(x){toast(msg(x))}});
@@ -1072,7 +1074,7 @@ function userSheet(uid){const u=st.users.find(x=>x.uid===uid);if(!u)return;const
     <label class="ck"><input type="checkbox" id="uA" ${isA?'checked':''}> أدمن</label>
     <div id="uP" class="${isA?'':'hide'}" style="padding-inline-start:16px">${u.role==='super'?'<p class="mut">سوبر أدمن عنده كل الصلاحيات.</p>':Object.entries(PERMS).map(([k,n])=>`<label class="ck"><input type="checkbox" data-perm="${k}" ${u.perms?.[k]?'checked':''}> ${n}</label>`).join('')}</div>
     <label class="ck"><input type="checkbox" id="uD" ${isD?'checked':''}> سواق</label>
-    <div id="uDD" class="${isD?'':'hide'}" style="padding-inline-start:4px">
+    <div id="uDD" class="${isD?'':'hide'}" style="padding-inline-start:4px">${u.role!=='super'?`<label class="ck"><input type="checkbox" id="uClean" ${u.perms?.clean?'checked':''}> يقدر يمسح رحلاته اللي ميعادها عدّى</label>`:''}
       ${st.drivers.length?`<label for="uDS">العربية</label><select id="uDS"><option value="new">+ ضيف عربية جديدة</option>${st.drivers.map(x=>`<option value="${esc(x.id)}" ${x.id===u.driverId?'selected':''}>${esc(x.name)} · ${KIND[x.kind||'micro']} · ${esc(x.pl)} ${esc(x.pn)}</option>`).join('')}</select>`:'<input type="hidden" id="uDS" value="new">'}
       <label>نوع العربية *</label><div class="seg" id="uDK">${Object.entries(KIND).map(([k,n])=>`<button type="button" data-k="${k}" aria-pressed="${(d.kind||'micro')===k}">${n}</button>`).join('')}</div>
       <div class="f2"><div><label for="uDN">اسم السواق *</label><input id="uDN" value="${esc(d.name||u.name)}"></div><div><label for="uDP">موبايله *</label><input id="uDP" class="ltr" inputmode="tel" value="${esc(drvPhone(d.id)||u.phone)}"></div></div>
@@ -1096,7 +1098,7 @@ function userSheet(uid){const u=st.users.find(x=>x.uid===uid);if(!u)return;const
           const miss=[!dd.name&&'اسم السواق',!dd.phone&&'موبايله',!dd.pl&&'حروف النمرة',!dd.pn&&'أرقام النمرة'].filter(Boolean);
           if(miss.length){E.textContent='ناقص: '+miss.join('، ');toast('كمّل: '+miss.join('، '));E.scrollIntoView({behavior:'smooth',block:'center'});return}
           const sel=$('uDS').value;driverId=await api.saveDriver(sel==='new'?{...dd,uid,active:true}:{id:sel,...dd,uid})}
-        $('uSave').disabled=true;await api.updateUser(uid,{role,perms:role==='admin'?perms:{},driverId});toast('اتحفظ ✓');close()}catch(x){console.error(x);E.textContent=msg(x);toast(msg(x));$('uSave').disabled=false}}})}
+        $('uSave').disabled=true;await api.updateUser(uid,{role,perms:role==='admin'?perms:(role==='driver'&&$('uClean')?.checked?{clean:true}:{}),driverId});toast('اتحفظ ✓');close()}catch(x){console.error(x);E.textContent=msg(x);toast(msg(x));$('uSave').disabled=false}}})}
 
 /* السواقين والعربيات */
 V.a_drv=()=>{const e=st.drivers.find(d=>d.id===st.editDrv)||{};
@@ -1192,6 +1194,7 @@ function bkActs(root,after){
 AFTER.a_bk=()=>{qBind('bk');$('bf').onchange=e=>{st.bf=e.target.value;render()};bkActs($('main'))};
 
 /* حذف الحسابات: السوبر أدمن أي حساب (ماعدا نفسه)، والأدمن اللي معاه صلاحية "حذف الحسابات" الركاب بس */
+const canClean=t=>can('trips')||can('clean')||(!!st.me?.driverId&&t.driverId===st.me.driverId&&!!st.me.perms?.clean);
 const canDel=u=>!!u&&u.uid!==st.me.uid&&u.role!=='super'&&(st.me.role==='super'||(can('del')&&u.role==='passenger'));
 function delUser(u){if(!canDel(u))return;
   open(`<h2>تمسح حساب ${esc(u.name)}؟</h2><p class="ltr" style="text-align:right">${esc(u.phone)}</p>

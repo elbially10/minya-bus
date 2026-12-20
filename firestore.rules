@@ -11,6 +11,9 @@ service cloud.firestore {
     function myDrv() { return prof().get('driverId', ''); }
     function only(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
     function sched(id) { return get(/databases/$(database)/documents/schedules/$(id)).data; }
+    // الرحلة ميعادها عدّى؟ (الميعاد بتوقيت مصر)
+    function tripPast(t) { let p = t.date.split('-'); let h = t.time.split(':');
+      return request.time > timestamp.date(int(p[0]), int(p[1]), int(p[2])) + duration.value(int(h[0]) * 60 + int(h[1]) - 120, 'm'); }
     function dow(d) { let p = d.split('-'); return timestamp.date(int(p[0]), int(p[1]), int(p[2])).dayOfWeek() % 7; }
 
     // الحسابات
@@ -87,6 +90,8 @@ service cloud.firestore {
       allow delete: if can('trips') || (isDriver() && resource.data.driverId == myDrv() && resource.data.get('taken', []).size() == 0);
       allow update: if can('trips')
         || (can('bookings') && only(['taken','seatNames','lastCx']))
+        // صلاحية "مسح الرحلات اللي ميعادها عدّى": يشيل الرحلة من القايمة بس
+        || (can('clean') && only(['hidden']) && request.resource.data.hidden == true && tripPast(resource.data))
         || (isDriver() && resource.data.get('driverId', '') == myDrv() && only(['live','cancelled','hidden']))
         || (ok() && only(['taken','seatNames'])
             && request.resource.data.taken.hasAll(resource.data.taken)
