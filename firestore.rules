@@ -140,6 +140,16 @@ service cloud.firestore {
         && request.resource.data.p.matches('data:image/(jpeg|png|webp);base64,.*');
     }
 
+    // الصورة بمقاسها الطبيعي وجودة عالية (بتتفتح لما تدوس على الصورة)
+    match /photos/{uid} {
+      allow read: if signed() && (request.auth.uid == uid || can('users') || can('bookings') || can('trips') || isDriver());
+      allow delete: if signed() && request.auth.uid == uid;
+      allow create, update: if signed() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['p','at'])
+        && request.resource.data.p is string && request.resource.data.p.size() < 950000
+        && request.resource.data.p.matches('data:image/(jpeg|png|webp);base64,.*');
+    }
+
     // الإعدادات: "brand" (الاسم واللوجو) للكل يشوفها والسوبر أدمن بس يعدّلها، و"pay" بصلاحية بيانات الدفع
     match /settings/{id} {
       allow read: if id == 'brand' || ok();
