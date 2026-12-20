@@ -1149,7 +1149,7 @@ V.me=()=>{const me=st.me;return `<h2>حسابي</h2>
     <div class="acts" style="justify-content:center;margin-top:12px"><label class="pbtn" for="pF">📷 غيّر الصورة</label><input type="file" id="pF" accept="image/*" class="hide"><button class="ghost hide" id="pX" type="button">شيل الصورة</button></div>
     <p class="mut" style="margin-top:8px">${me.role==='passenger'?'الصورة دي بتظهر للسواق والأدمن على كرسيك في الحجز.':'دوس على الصورة عشان تشوفها كبيرة.'}</p></div>
   <form class="gl" id="pN" style="margin-top:14px"><h3 style="margin:0 0 6px;font-size:17px">بياناتي</h3>
-    <label for="pNm">الاسم</label><input id="pNm" value="${esc(me.name)}" minlength="2" maxlength="40" required autocomplete="name">${me.prevName&&me.prevName!==me.name?`<small class="was" style="display:block;margin-top:4px">اسمك القديم: ${esc(me.prevName)}</small>`:''}
+    <label for="pNm">الاسم</label><input id="pNm" value="${esc(me.name)}" minlength="2" maxlength="40" required autocomplete="name">
     <p class="mut" style="margin:4px 0 0">الاسم الجديد بيتغير في كل حجوزاتك، القديمة والجديدة.</p>
     <label for="pPh">رقم الموبايل</label><input id="pPh" class="ltr" value="${esc(me.phone)}" disabled style="opacity:.65">
     <p class="mut" style="margin:6px 0 0">🔒 رقم الموبايل هو اللي بتدخل بيه، فمينفعش يتغير.</p>
