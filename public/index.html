@@ -317,7 +317,7 @@ const T12=v=>{if(!v)return '';const[h,m]=String(v).split(':').map(Number);return
 const T12L=v=>{const h=+String(v).split(':')[0];return T12(v)+' ('+(h<4?'بعد نص الليل':h<12?'الصبح':h<17?'الضهر':h<20?'المغرب':'بالليل')+')'};
 const past=t=>t.date===today()&&t.time<nowHM();
 const nowHM=()=>{const d=new Date(Date.now()-15*60000);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const PERMS={users:'الموافقة على حسابات الركاب',points:'أماكن الركوب والأسعار',trips:'كل الرحلات ومشاركة اللوكيشن',bookings:'الحجوزات وتأكيد الدفع والتحقق',drivers:'السواقين والعربيات',settings:'بيانات الدفع'};
+const PERMS={users:'الموافقة على حسابات الركاب',points:'أماكن الركوب والأسعار',trips:'كل الرحلات ومشاركة اللوكيشن',bookings:'الحجوزات وتأكيد الدفع والتحقق',drivers:'السواقين والعربيات',settings:'بيانات الدفع',del:'حذف الحسابات نهائيًا (الركاب)'};
 const ROLE={super:'سوبر أدمن',admin:'أدمن',driver:'سواق',passenger:'راكب'};
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -334,7 +334,7 @@ async function H(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEnc
 function toast(t){const e=$('toast');e.textContent=t;e.classList.remove('hide');e.style.animation='none';e.offsetWidth;e.style.animation='';clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hide'),2600)}
 function msg(e){const c=String(e?.code||e?.message||e);
   if(/invalid-credential|wrong-password|user-not-found|bad/.test(c))return 'رقم الموبايل أو الباسورد غلط';
-  if(/noprof/.test(c))return 'الدخول تمام بس بيانات حسابك مش لاقيها، كلّم الأدمن';
+  if(/noprof/.test(c))return 'الحساب ده اتمسح. لو عاوز ترجع، اعمل «حساب جديد» بنفس الرقم';
   if(/too-many/.test(c))return 'محاولات كتير غلط، استنى كام دقيقة وجرب تاني';
   if(/email-already|exists/.test(c))return 'الرقم ده متسجل قبل كده، جرب تسجيل الدخول';
   if(/weak-password/.test(c))return 'الباسورد لازم 6 حروف أو أرقام على الأقل';
@@ -397,6 +397,7 @@ function DemoAPI(){
     async logout(){S.session=null;emit()},
     async getAv(uid){return (S.av||{})[uid]||''},async getFull(uid){return (S.avf||{})[uid]||''},async setAv(p,f){S.av=S.av||{};S.avf=S.avf||{};if(p){S.av[S.session]=p;S.avf[S.session]=f||p}else{delete S.av[S.session];delete S.avf[S.session]}emit()},
     async updateMe(p){Object.assign(S.users.find(x=>x.uid===S.session),p);emit()},
+    async deleteUser(uid){S.users=S.users.filter(x=>x.uid!==uid);if(S.av)delete S.av[uid];if(S.avf)delete S.avf[uid];emit()},
     async renameMe(o,n){const u=S.users.find(x=>x.uid===S.session);Object.assign(u,{name:n,prevName:o});S.bookings.filter(b=>b.uid===u.uid).forEach(b=>{b.name=n;b.prevName=o;if(b.status==='active'){const t=S.trips.find(x=>x.id===b.tripId);if(t){t.seatNames={...(t.seatNames||{})};(b.seats||[]).forEach(k=>t.seatNames[k]=n)}}});emit()},
     async changePw(cur,nw){const u=S.users.find(x=>x.uid===S.session);if(u.h!==await H(cur))throw new Error('bad');if(nw.length<6)throw new Error('weak-password');u.h=await H(nw);emit()},
     watchTrips(cb){return sub(()=>cb(cp(S.trips.filter(t=>t.date>=today()))))},
@@ -458,7 +459,11 @@ function FireAPI(){
       const c=cachedMe(u.uid);if(c){prof(u).catch(()=>{});return c}  /* يفتح على طول بآخر بيانات محفوظة، والتحديث بييجي لوحده */
       return prof(u)},
     async login(phone,pass){const c=await auth.signInWithEmailAndPassword(em(phone),pass);return prof(c.user)},
-    async register(name,phone,pass){const c=await auth.createUserWithEmailAndPassword(em(phone),pass);const p={name,phone,role:'passenger',status:'pending',createdAt:FS.serverTimestamp()};await db.doc('users/'+c.user.uid).set(p);return {uid:c.user.uid,...p}},
+    async register(name,phone,pass){let c;try{c=await auth.createUserWithEmailAndPassword(em(phone),pass)}catch(x){if(!/email-already/.test(x?.code||''))throw x;
+      /* الرقم كان ليه حساب واتمسح: نرجّعه حساب جديد بنفس الرقم والباسورد */
+      try{c=await auth.signInWithEmailAndPassword(em(phone),pass)}catch(y){throw x}
+      const ex=await db.doc('users/'+c.user.uid).get({source:'server'}).catch(()=>null);if(!ex||ex.exists){try{await auth.signOut()}catch(e){}throw x}}
+      const p={name,phone,role:'passenger',status:'pending',createdAt:FS.serverTimestamp()};await db.doc('users/'+c.user.uid).set(p);return {uid:c.user.uid,...p}},
     async refresh(){return auth.currentUser?prof(auth.currentUser):null},
     watchMe(uid,cb){return db.doc('users/'+uid).onSnapshot(s=>{if(s.metadata.fromCache&&!s.exists)return;const p=s.exists?{uid,...s.data()}:null;if(p&&!s.metadata.fromCache)saveMe(p);cb(p)},bad)},
     logout(){saveMe(null);return auth.signOut()},
@@ -468,6 +473,7 @@ function FireAPI(){
       if(!p){await Promise.all([a.delete(),b.delete()]);return}
       if(f)await b.set({p:f,at:FS.serverTimestamp()});else await b.delete();await a.set({p,at:FS.serverTimestamp()})},
     updateMe(p){return db.doc('users/'+auth.currentUser.uid).update(p)},
+    async deleteUser(uid){const w=db.batch();w.delete(db.doc('users/'+uid));w.delete(db.doc('avatars/'+uid));w.delete(db.doc('photos/'+uid));await w.commit()},
     /* تغيير الاسم بيتطبق على كل الحجوزات القديمة والجديدة (حتى اللي خلصت أو اتلغت) وعلى الكراسي، ويتحفظ الاسم القديم */
     async renameMe(o,n){const uid=auth.currentUser.uid;await db.doc('users/'+uid).update({name:n,prevName:o});
       const bs=await db.collection('bookings').where('uid','==',uid).get(),docs=bs.docs;
@@ -605,6 +611,7 @@ function svgMap(el,opt){
     follow(v){fol=v;if(v&&last){vb.w=Math.min(vb.w,200);vb.h=vb.w*(el.clientHeight||300)/(el.clientWidth||360);center(...last)}},fit(){fol=false;vb={...full};set()}}}
 
 /* ========= الحالة ========= */
+const DEMO_SKIP_PHOTO=false;
 const st={me:null,view:'',trips:[],mine:[],users:[],all:[],drivers:[],dph:{},set:{},scheds:[],points:[],brand:{},day:0,ptSel:'',editPt:null,dir:'go',cur:null,sel:[],pay:'cash',pick:null,track:null,bf:'all',authTab:'login',editDrv:null};
 let offs=[],tripKey='',drvMap=null,liveMap=null,liveTrip=null,lastView='';
 const can=p=>st.me?.role==='super'||(st.me?.role==='admin'&&!!st.me.perms?.[p]);
@@ -625,7 +632,7 @@ const okV=v=>!!V[v]&&!!st.me&&!(v[0]==='a'&&!isStaff())&&!(v==='d_home'&&!hasDrv
 const HS={d:0,cur:null,skip:0};
 function hSet(o,push){HS.cur=o;try{push?history.pushState(o,''):history.replaceState(o,'')}catch(e){}}
 function hReset(){HS.d=0;hSet({mb:1,v:st.home,d:0});if(st.view!==st.home){HS.d=1;hSet({mb:1,v:st.view,d:1},1)}}
-function go(v){if(v===st.view){scrollTo({top:0,behavior:'smooth'});return}
+function go(v){if(st.needPhoto&&v!=='me'){toast('حط صورتك الأول 📷');return}if(v===st.view){scrollTo({top:0,behavior:'smooth'});return}
   if(st.me&&st.home){if(v===st.home&&HS.d>0){HS.skip=1;const n=HS.d;HS.d=0;HS.cur={mb:1,v,d:0};history.go(-n)}else{HS.d++;hSet({mb:1,v,d:HS.d},1)}}
   st.view=v;render();scrollTo({top:0,behavior:'smooth'})}
 addEventListener('popstate',e=>{if(HS.skip){HS.skip=0;return}
@@ -652,6 +659,7 @@ async function enter(me){
   $('scene').classList.toggle('sm',!!me&&me.status==='approved');
   if(!me){st.view='auth';st.authTab='login';return render()}
   offs.push(api.watchMe(me.uid,u=>{if(u&&sig(u)!==sig(st.me)){toast('صلاحياتك اتغيرت');enter(u)}}));setTimeout(()=>{initVapid();pushSub()},1500);
+  st.needPhoto=0;if(me.role==='passenger'&&!DEMO_SKIP_PHOTO){let p='';try{p=await getAvC(me.uid)}catch(e){}if(st.me!==me)return;if(!p){st.needPhoto=1;st.home='me';st.view='me';return render()}}
   if(me.status!=='approved'){st.view='pending';return render()}
   offs.push(api.watchTrips(onTrips),api.watchSchedules(s=>{st.scheds=s;soft()}),api.watchPoints(p=>{st.points=p;soft()}),api.watchSettings(s=>{st.set=s;soft()}),api.watchDrivers(d=>{st.drivers=d;soft()}));
   offs.push(api.watchDriverPhones(m=>{st.dph=m;soft()}));
@@ -670,9 +678,11 @@ $('outBtn').onclick=async()=>{stopLive(true);st.authBusy=1;await api.logout();en
 
 /* ========= الرسم ========= */
 function render(){
+  if(st.needPhoto&&st.me)st.view='me';
   const v=st.view,m=$('main'),me=st.me;liveMap=null;drvMap=null;
   const pend=st.users.filter(u=>u.status==='pending').length,pp=st.all.filter(b=>b.payStatus==='pending'&&b.status==='active').length;
-  if(me?.status==='approved'){
+  if(st.needPhoto)nav(null);
+  else if(me?.status==='approved'){
     if(isStaff())nav([['a_home','الرئيسية',IC.home,pend||0],...(hasDrv()?[['d_home','رحلاتي',IC.wheel]]:[]),...(hasDrv()&&!can('bookings')?[['a_ver','تحقق',IC.qr]]:[]),...(can('trips')?[['a_trips','الرحلات',IC.bus]]:[]),...(can('bookings')?[['a_bk','الحجوزات',IC.list,pp],['a_ver','تحقق',IC.qr]]:[])]);
     else if(me.role==='driver')nav([['d_home','رحلاتي',IC.wheel],['a_ver','تحقق',IC.qr]]);
     else nav([['book','احجز',IC.seat],['tickets','تذاكري',IC.tic],['track','العربية فين',IC.map]])}
@@ -987,11 +997,11 @@ const back='<button class="ghost" data-go="a_home" style="min-height:40px;margin
 
 /* الحسابات */
 V.a_req=()=>{const p=st.users.filter(u=>u.status==='pending'),ap=st.users.filter(u=>u.role==='passenger'&&u.status==='approved'),rj=st.users.filter(u=>u.status==='rejected');
-  const row=(u,a)=>`<div class="it"${st.me.role==='super'?` data-us="${esc(u.uid)}" style="cursor:pointer"`:''}><div class="h"><div style="display:flex;gap:10px;align-items:center">${av(u.uid,u.name,42)}<div><b>${esc(u.name)}</b>${was(u)}<div class="mut ltr" style="text-align:right">${esc(u.phone)}</div></div></div><span class="chip">${ROLE[u.role]||''}</span></div><div class="acts">${a}</div></div>`;
+  const row=(u,a0)=>{const a=a0+(canDel(u)?`<button class="ghost" data-dl="${esc(u.uid)}" style="color:var(--red)">حذف</button>`:'');return `<div class="it"${st.me.role==='super'?` data-us="${esc(u.uid)}" style="cursor:pointer"`:''}><div class="h"><div style="display:flex;gap:10px;align-items:center">${av(u.uid,u.name,42)}<div><b>${esc(u.name)}</b>${was(u)}<div class="mut ltr" style="text-align:right">${esc(u.phone)}</div></div></div><span class="chip">${ROLE[u.role]||''}</span></div><div class="acts">${a}</div></div>`};
   return `${back}<h2>طلبات الحسابات</h2>${qBox('req','دوّر بالاسم أو رقم الموبايل')}<div class="li">${p.map(u=>row(u,`<button class="grn" data-ok="${esc(u.uid)}">موافقة</button><button class="ghost" data-no="${esc(u.uid)}">رفض</button>`)).join('')||'<p class="mut">مفيش طلبات جديدة.</p>'}</div>
   <h2 style="margin-top:24px">الركاب (${ap.length})</h2><div class="li">${ap.map(u=>row(u,`<button class="ghost" data-no="${esc(u.uid)}">إيقاف</button>`)).join('')||'<p class="mut">لسه مفيش ركاب.</p>'}</div>
   ${rj.length?`<h2 style="margin-top:24px">موقوفين</h2><div class="li">${rj.map(u=>row(u,`<button class="ghost" data-ok="${esc(u.uid)}">تفعيل</button>`)).join('')}</div>`:''}`};
-AFTER.a_req=()=>{AFTER.a_home();bindUserRows();qBind('req');document.querySelectorAll('[data-us] button').forEach(b=>b.addEventListener('click',e=>e.stopPropagation()));const up=(s,k,p,t)=>document.querySelectorAll(s).forEach(b=>b.onclick=async()=>{try{await api.updateUser(b.dataset[k],p);toast(t);if(p.status==='approved')sendPush({uid:b.dataset[k]},{title:'حسابك اتفعّل ✓',body:'تقدر تحجز كرسيك دلوقتي.',tag:'acc',url:'/'})}catch(x){toast(msg(x))}});
+AFTER.a_req=()=>{AFTER.a_home();bindUserRows();qBind('req');document.querySelectorAll('[data-dl]').forEach(b=>b.onclick=e=>{e.stopPropagation();delUser(st.users.find(x=>x.uid===b.dataset.dl))});document.querySelectorAll('[data-us] button').forEach(b=>b.addEventListener('click',e=>e.stopPropagation()));const up=(s,k,p,t)=>document.querySelectorAll(s).forEach(b=>b.onclick=async()=>{try{await api.updateUser(b.dataset[k],p);toast(t);if(p.status==='approved')sendPush({uid:b.dataset[k]},{title:'حسابك اتفعّل ✓',body:'تقدر تحجز كرسيك دلوقتي.',tag:'acc',url:'/'})}catch(x){toast(msg(x))}});
   up('[data-ok]','ok',{status:'approved'},'اتفعّل ✓');up('[data-no]','no',{status:'rejected'},'اتوقف')};
 
 /* الفريق والصلاحيات (سوبر أدمن بس) */
@@ -1003,7 +1013,7 @@ const userRow=u=>`<button class="it" data-us="${esc(u.uid)}" style="text-align:s
 AFTER.a_team=()=>{AFTER.a_home();bindUserRows();qBind('team')};
 const bindUserRows=()=>document.querySelectorAll('[data-us]').forEach(b=>b.onclick=()=>userSheet(b.dataset.us));
 function userSheet(uid){const u=st.users.find(x=>x.uid===uid);if(!u)return;const sup=st.me.role==='super'&&uid!==st.me.uid,isA=['admin','super'].includes(u.role),isD=!!u.driverId&&u.role!=='passenger',d=drvOf(u.driverId)||{};
-  const canStatus=sup||(can('users')&&u.role==='passenger');
+  const canStatus=sup||(can('users')&&u.role==='passenger'),cDel=canDel(u);
   open(`<h2>${esc(u.name)}</h2><div class="mut ltr" style="text-align:right;font-size:16px">${esc(u.phone)}</div>
   <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip o">${roleLabel(u)}</span><span class="chip ${u.status==='approved'?'g':u.status==='pending'?'y':'r'}">${u.status==='approved'?'متفعّل':u.status==='pending'?'مستني موافقة':'موقوف'}</span></div>
   ${sup?`<h3 style="margin-top:18px;font-size:17px">الدور</h3>
@@ -1019,7 +1029,8 @@ function userSheet(uid){const u=st.users.find(x=>x.uid===uid);if(!u)return;const
       <div style="margin-top:10px;display:flex;align-items:center;gap:10px"><span class="mut">شكل النمرة:</span><span id="uPl"></span></div>
     </div>
     <button class="pri w" id="uSave" style="margin-top:16px">حفظ</button><div class="err" id="uE"></div>`:''}
-  <div class="acts">${canStatus?(u.status==='approved'?'<button class="ghost" id="uOff">إيقاف الحساب</button>':'<button class="grn" id="uOn">تفعيل الحساب</button>'):''}<a href="tel:${esc(u.phone)}">اتصال</a><a class="wa" href="${wa(u.phone)}" target="_blank" rel="noopener">${waIc} واتساب</a></div>`,()=>{
+  <div class="acts">${canStatus?(u.status==='approved'?'<button class="ghost" id="uOff">إيقاف الحساب</button>':'<button class="grn" id="uOn">تفعيل الحساب</button>'):''}<a href="tel:${esc(u.phone)}">اتصال</a><a class="wa" href="${wa(u.phone)}" target="_blank" rel="noopener">${waIc} واتساب</a></div>${cDel?'<button class="red w" id="uDel" style="margin-top:12px">🗑 احذف الحساب نهائيًا</button>':''}`,()=>{
+    const dl=$('uDel');if(dl)dl.onclick=()=>delUser(u);
     const st2=(id,s,t)=>{const e=$(id);if(e)e.onclick=async()=>{try{await api.updateUser(uid,{status:s});toast(t);close()}catch(x){toast(msg(x))}}};st2('uOff','rejected','اتوقف');st2('uOn','approved','اتفعّل ✓');
     if(!sup)return;
     $('uA').onchange=()=>$('uP').classList.toggle('hide',!$('uA').checked);$('uD').onchange=()=>$('uDD').classList.toggle('hide',!$('uD').checked);
@@ -1123,6 +1134,14 @@ function bkActs(root,after){
     open(`<h2>إلغاء حجز ${esc(b.name)}؟</h2><p class="mut">الكراسي ${esc(b.seats.join('، '))} هترجع فاضية.</p><button class="red w" id="yc">ألغي الحجز</button>`,()=>$('yc').onclick=async()=>{try{await api.cancelBooking(b);close();toast('اتلغى');after&&after()}catch(e){toast(msg(e))}})})}
 AFTER.a_bk=()=>{qBind('bk');$('bf').onchange=e=>{st.bf=e.target.value;render()};bkActs($('main'))};
 
+/* حذف الحسابات: السوبر أدمن أي حساب (ماعدا نفسه)، والأدمن اللي معاه صلاحية "حذف الحسابات" الركاب بس */
+const canDel=u=>!!u&&u.uid!==st.me.uid&&u.role!=='super'&&(st.me.role==='super'||(can('del')&&u.role==='passenger'));
+function delUser(u){if(!canDel(u))return;
+  open(`<h2>تحذف حساب ${esc(u.name)}؟</h2><p class="ltr" style="text-align:right">${esc(u.phone)}</p>
+  <p class="mut">الحساب هيتمسح نهائيًا هو وصورته، ومش هيقدر يدخل بيه تاني. حجوزاته القديمة هتفضل موجودة في الحجوزات.<br>لو حب يرجع، يعمل «حساب جديد» بنفس الرقم وهيستنى موافقة من الأول.</p>
+  <p style="color:var(--red);font-weight:700">الخطوة دي مينفعش ترجع فيها.</p>
+  <button class="red w" id="dlY">أيوه، احذف الحساب نهائيًا</button><button class="ghost w" id="dlN" style="margin-top:8px">لأ، رجوع</button>`,()=>{
+    $('dlN').onclick=close;$('dlY').onclick=async e=>{e.target.disabled=true;try{await api.deleteUser(u.uid);AVC.delete(u.uid);AVF.delete(u.uid);close();toast('الحساب اتمسح')}catch(x){e.target.disabled=false;toast(msg(x))}}})}
 /* ========= البحث (الحسابات والفريق والحجوزات) ========= */
 const nq=x=>String(x??'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[\u064B-\u0652ـ]/g,'').replace(/[\s\-+()]/g,'').toLowerCase();
 const qBox=(k,ph)=>`<div class="srch"><input type="search" id="q_${k}" placeholder="🔍 ${ph}" value="${esc((st.q||{})[k]||'')}" autocomplete="off" enterkeyhint="search" aria-label="${ph}"><button type="button" class="xbtn${(st.q||{})[k]?'':' hide'}" id="qx_${k}" aria-label="امسح البحث">✕</button></div><p class="mut hide" id="qn_${k}" style="text-align:center;margin:14px 0">مفيش نتايج للبحث ده.</p>`;
@@ -1156,7 +1175,7 @@ async function makePhotos(f){const im=await loadImg(f),W=im.naturalWidth,Hh=im.n
   URL.revokeObjectURL(im.src);return {thumb,full:full.length<900000?full:''}}
 
 /* ========= حسابي ========= */
-V.me=()=>{const me=st.me;return `<h2>حسابي</h2>
+V.me=()=>{const me=st.me;return `${st.needPhoto?`<div class="gl" style="margin-bottom:14px;border:2px solid var(--sand);text-align:center"><b style="font-size:18px">👋 أهلاً بيك يا ${esc(first(me.name))}</b><p style="margin:6px 0 0">قبل أي حاجة، حط صورة واضحة ليك عشان السواق يعرفك وانت راكب. بعدها هتقدر تكمل على طول.</p></div>`:''}<h2>حسابي</h2>
   <div class="gl" style="text-align:center">
     <div style="display:flex;justify-content:center">${av(me.uid,me.name,132,1)}</div>
     <div class="acts" style="justify-content:center;margin-top:12px"><label class="pbtn" for="pF">📷 غيّر الصورة</label><input type="file" id="pF" accept="image/*" class="hide"><button class="ghost hide" id="pX" type="button">شيل الصورة</button></div>
@@ -1174,8 +1193,8 @@ V.me=()=>{const me=st.me;return `<h2>حسابي</h2>
     <label for="pW2">اكتب الباسورد الجديد تاني</label><input id="pW2" type="password" autocomplete="new-password" minlength="6" required>
     <p class="mut" id="pWE" style="color:var(--red);min-height:1em;margin:6px 0 0"></p>
     <button class="pri w" style="margin-top:6px">غيّر الباسورد</button></form>`};
-AFTER.me=()=>{const me=st.me;getAvC(me.uid).then(p=>$('pX')?.classList.toggle('hide',!p));
-  const setP=async(p,full)=>{try{await api.setAv(p,full);AVC.set(me.uid,Promise.resolve(p));AVF.set(me.uid,Promise.resolve(full||p));document.querySelectorAll('[data-av]').forEach(e=>{if(e.dataset.av===me.uid){e.dataset.done='';e.classList.remove('has');e.style.backgroundImage=''}});fillAv();$('pX')?.classList.toggle('hide',!p);toast(p?'الصورة اتحفظت ✓':'الصورة اتشالت')}catch(x){toast(msg(x))}};
+AFTER.me=()=>{const me=st.me;getAvC(me.uid).then(p=>$('pX')?.classList.toggle('hide',!p||st.needPhoto));
+  const setP=async(p,full)=>{try{await api.setAv(p,full);AVC.set(me.uid,Promise.resolve(p));AVF.set(me.uid,Promise.resolve(full||p));document.querySelectorAll('[data-av]').forEach(e=>{if(e.dataset.av===me.uid){e.dataset.done='';e.classList.remove('has');e.style.backgroundImage=''}});fillAv();$('pX')?.classList.toggle('hide',!p);toast(p?'الصورة اتحفظت ✓':'الصورة اتشالت');if(p&&st.needPhoto){st.needPhoto=0;enter(st.me)}else if(!p&&me.role==='passenger'){st.needPhoto=1;render()}}catch(x){toast(msg(x))}};
   $('pF').onchange=async e=>{const f=e.target.files[0];if(!f)return;toast('بنجهّز الصورة…');try{const r=await makePhotos(f);await setP(r.thumb,r.full)}catch(x){toast('الصورة دي مش شغالة، جرّب صورة تانية')}e.target.value=''};
   $('pX').onclick=()=>setP('');
   $('pN').onsubmit=async e=>{e.preventDefault();const n=$('pNm').value.trim().replace(/\s+/g,' ');if(n.length<2)return toast('اكتب اسمك');if(n===me.name)return toast('ده نفس الاسم');

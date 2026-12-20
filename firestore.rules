@@ -26,7 +26,9 @@ service cloud.firestore {
         // أي حد يغيّر اسمه بس من "حسابي" (الرقم والدور والحالة مينفعش)
         || (signed() && request.auth.uid == uid && only(['name','prevName'])
             && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 40);
-      allow delete: if isSuper() && uid != request.auth.uid;
+      // حذف نهائي: السوبر أدمن (أي حساب غير السوبر)، والأدمن اللي معاه صلاحية "حذف الحسابات" الركاب بس
+      allow delete: if (isSuper() && uid != request.auth.uid && resource.data.role != 'super')
+        || (can('del') && resource.data.role == 'passenger');
     }
 
     // أجهزة الإشعارات بتاعة كل حساب (السيرفر بس اللي بيقراها ويبعت)
@@ -133,7 +135,7 @@ service cloud.firestore {
     // الصور الشخصية: صاحبها يحطها أو يشيلها، والسواق والأدمن يشوفوها
     match /avatars/{uid} {
       allow read: if signed() && (request.auth.uid == uid || can('users') || can('bookings') || can('trips') || isDriver());
-      allow delete: if signed() && request.auth.uid == uid;
+      allow delete: if signed() && (request.auth.uid == uid || isSuper() || can('del'));
       allow create, update: if signed() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['p','at'])
         && request.resource.data.p is string && request.resource.data.p.size() < 200000
@@ -143,7 +145,7 @@ service cloud.firestore {
     // الصورة بمقاسها الطبيعي وجودة عالية (بتتفتح لما تدوس على الصورة)
     match /photos/{uid} {
       allow read: if signed() && (request.auth.uid == uid || can('users') || can('bookings') || can('trips') || isDriver());
-      allow delete: if signed() && request.auth.uid == uid;
+      allow delete: if signed() && (request.auth.uid == uid || isSuper() || can('del'));
       allow create, update: if signed() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['p','at'])
         && request.resource.data.p is string && request.resource.data.p.size() < 950000
