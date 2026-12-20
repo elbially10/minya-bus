@@ -747,7 +747,8 @@ function vanHTML(t){const tk=t?.taken||[];curNames=t?.seatNames||{};let h=`<div 
   if(capOf(t)===4){h=h.replace(seatBtn(2,tk),'<div></div>');h+=`<div class="row">${seatBtn(2,tk)}${seatBtn(3,tk)}${seatBtn(4,tk)}</div>`;return `<div class="van car" id="van">${h}</div>`}
   for(let r=0;r<4;r++)h+=`<div class="row">${seatBtn(3+r*3,tk)}${seatBtn(4+r*3,tk)}${seatBtn(5+r*3,tk)}</div>`;
   return `<div class="van" id="van"><div class="door"></div>${h}</div>`}
-const drvCard=d=>d?`<div class="gl drvC"><div class="av">${esc(d.name.trim()[0]||'س')}</div><div style="flex:1"><b>${esc(d.name)}</b><div class="mut">${KIND[d.kind||'micro']}${d.model?' · '+esc(d.model):''}${d.carNo?' · عربية رقم '+esc(d.carNo):''}</div></div>${plate(d)}</div>`:'';
+const drvUid=d=>d&&(d.uid||(st.me?.driverId===d.id?st.me.uid:'')||(st.users||[]).find(x=>x.driverId===d.id&&x.role!=='passenger')?.uid)||'';
+const drvCard=d=>d?`<div class="gl drvC">${drvUid(d)?av(drvUid(d),d.name,48,1):'<div class="av">'+esc(d.name.trim()[0]||'س')+'</div>'}<div style="flex:1"><b>${esc(d.name)}</b><div class="mut">${KIND[d.kind||'micro']}${d.model?' · '+esc(d.model):''}${d.carNo?' · عربية رقم '+esc(d.carNo):''}</div></div>${plate(d)}</div>`:'';
 
 const visT=()=>sortT(allTrips().filter(t=>!t.cancelled&&!(t.date===today()&&t.time<nowHM())));
 const carP=(p,t)=>+p.car||(+p.price*capOf(t));
@@ -1036,7 +1037,8 @@ V.a_home=()=>{const me=st.me,td=allTrips().filter(t=>t.date===today()&&!t.cancel
   <div class="kp"><div style="--c:var(--nile)"><b data-count="${td.length}">0</b><span>رحلات النهارده</span></div><div style="--c:var(--sand)"><b data-count="${n}">0</b><span>كراسي محجوزة</span></div><div><b data-count="${rev}">0</b><span>الفلوس المتوقعة (ج)</span></div>${can('users')?`<div style="--c:var(--red)"><b data-count="${pend}">0</b><span>حسابات مستنية</span></div>`:''}${can('bookings')?`<div style="--c:var(--grn)"><b data-count="${pp}">0</b><span>تحويلات مستنية</span></div>`:''}</div>
   ${tiles.length?`<div class="tiles">${tiles.map(([,v,t,ic,s])=>`<button class="tile" data-go="${v}"><svg viewBox="0 0 24 24">${ic}</svg><span>${t}<br><small>${esc(s)}</small></span></button>`).join('')}</div>`:''}
   <h2 style="margin-top:22px">رحلات النهارده</h2><div class="li">${sortT(td).map(t=>{const k=(t.taken||[]).length,d=drvOf(t.driverId);return `<div class="it"><div class="h"><div><b>${T12(t.time)}</b> <span class="mut">${DIR[t.dir]}</span><div class="mut">${d?esc(d.name)+' · عربية '+esc(d.carNo):'من غير سواق'}</div></div><span class="chip n">${k}/${capOf(t)}</span></div><div class="bar"><i style="width:${k/capOf(t)*100}%"></i></div></div>`}).join('')||'<p class="mut">مفيش رحلات النهارده.</p>'}</div>`};
-AFTER.a_home=()=>document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+const linkDrvUids=()=>{if(!can('drivers')||!st.users.length)return;st.drivers.forEach(d=>{const u=st.users.find(x=>x.driverId===d.id&&x.role!=='passenger');if(u&&d.uid!==u.uid&&!linkDrvUids[d.id]){linkDrvUids[d.id]=1;api.saveDriver({id:d.id,uid:u.uid}).catch(()=>{delete linkDrvUids[d.id]})}})};
+AFTER.a_home=()=>{linkDrvUids();document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go))};
 const back='<button class="ghost" data-go="a_home" style="min-height:40px;margin-bottom:12px">→ الرئيسية</button>';
 
 /* الحسابات */
@@ -1087,7 +1089,7 @@ function userSheet(uid){const u=st.users.find(x=>x.uid===uid);if(!u)return;const
       try{if(D){const dd={kind,name:$('uDN').value.trim(),phone:$('uDP').value.trim(),carNo:$('uDC').value.trim(),model:$('uDM').value.trim(),pl:$('uDL').value.trim(),pn:$('uDU').value.trim().replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c))};
           const miss=[!dd.name&&'اسم السواق',!dd.phone&&'موبايله',!dd.pl&&'حروف النمرة',!dd.pn&&'أرقام النمرة'].filter(Boolean);
           if(miss.length){E.textContent='ناقص: '+miss.join('، ');toast('كمّل: '+miss.join('، '));E.scrollIntoView({behavior:'smooth',block:'center'});return}
-          const sel=$('uDS').value;driverId=await api.saveDriver(sel==='new'?{...dd,active:true}:{id:sel,...dd})}
+          const sel=$('uDS').value;driverId=await api.saveDriver(sel==='new'?{...dd,uid,active:true}:{id:sel,...dd,uid})}
         $('uSave').disabled=true;await api.updateUser(uid,{role,perms:role==='admin'?perms:{},driverId});toast('اتحفظ ✓');close()}catch(x){console.error(x);E.textContent=msg(x);toast(msg(x));$('uSave').disabled=false}}})}
 
 /* السواقين والعربيات */
@@ -1099,7 +1101,7 @@ V.a_drv=()=>{const e=st.drivers.find(d=>d.id===st.editDrv)||{};
   <label for="dK">نوع العربية</label><select id="dK">${Object.entries(KIND).map(([k,n])=>`<option value="${k}" ${(e.kind||'micro')===k?'selected':''}>${n} (${k==='car'?4:14} كراسي)</option>`).join('')}</select>
   <div style="margin-top:12px;display:flex;align-items:center;gap:10px"><span class="mut">شكل النمرة:</span><span id="plP"></span></div>
   <div class="acts"><button class="pri">${e.id?'احفظ التعديل':'ضيف'}</button>${e.id?'<button type="button" class="ghost" id="dX">رجوع</button>':''}</div></form>
-  <h2 style="margin-top:22px">العربيات (${st.drivers.length})</h2><div class="li">${st.drivers.map(d=>{const u=st.users.find(x=>x.driverId===d.id&&x.role!=='passenger'),n=st.trips.filter(t=>t.driverId===d.id).length;return `<div class="it"><div class="h"><div style="display:flex;gap:12px;align-items:center"><div class="av">${esc(d.name.trim()[0]||'س')}</div><div><b>${esc(d.name)}</b><div class="mut">${esc(d.model||'ميكروباص')} · عربية ${esc(d.carNo)} · <span class="ltr">${esc(drvPhone(d.id))}</span></div></div></div>${plate(d)}</div>
+  <h2 style="margin-top:22px">العربيات (${st.drivers.length})</h2><div class="li">${st.drivers.map(d=>{const u=st.users.find(x=>x.driverId===d.id&&x.role!=='passenger'),n=st.trips.filter(t=>t.driverId===d.id).length;return `<div class="it"><div class="h"><div style="display:flex;gap:12px;align-items:center">${drvUid(d)?av(drvUid(d),d.name,48,1):'<div class="av">'+esc(d.name.trim()[0]||'س')+'</div>'}<div><b>${esc(d.name)}</b><div class="mut">${esc(d.model||'ميكروباص')} · عربية ${esc(d.carNo)} · <span class="ltr">${esc(drvPhone(d.id))}</span></div></div></div>${plate(d)}</div>
     <div class="mut" style="margin-top:8px">${n} رحلة جاية · ${u?'مربوط بحساب '+esc(u.name):'مش مربوط بحساب لسه'} ${d.active===false?'· <span class="chip r">متوقف</span>':''}</div>
     <div class="acts"><button class="ghost" data-ed="${esc(d.id)}">عدّل</button><button class="ghost" data-ac="${esc(d.id)}">${d.active===false?'شغّلها':'وقّفها شوية'}</button><button class="ghost" data-rm="${esc(d.id)}">امسح</button></div></div>`}).join('')||'<p class="mut">مفيش عربيات لسه.</p>'}</div>`};
 AFTER.a_drv=()=>{AFTER.a_home();const pv=()=>{$('plP').innerHTML=plate({kind:$('dK').value,pl:$('dL').value||'ر ق ب',pn:$('dU').value||'0000'})};pv();$('dL').oninput=pv;$('dU').oninput=pv;$('dK').onchange=pv;
@@ -1108,7 +1110,7 @@ AFTER.a_drv=()=>{AFTER.a_home();const pv=()=>{$('plP').innerHTML=plate({kind:$('
   const dx=$('dX');if(dx)dx.onclick=()=>{st.editDrv=null;render()};
   document.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{st.editDrv=b.dataset.ed;render();scrollTo({top:0,behavior:'smooth'})});
   document.querySelectorAll('[data-ac]').forEach(b=>b.onclick=async()=>{const d=drvOf(b.dataset.ac);try{await api.saveDriver({id:d.id,active:d.active===false})}catch(x){toast(msg(x))}});
-  document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const d=drvOf(b.dataset.rm);open(`<h2>حذف ${esc(d.name)}؟</h2><p class="mut">رحلاته هتفضل موجودة من غير سواق لحد ما تعيّن حد تاني.</p><button class="red w" id="yd">امسح</button>`,()=>$('yd').onclick=async()=>{try{await api.delDriver(d.id);close();toast('اتحذف')}catch(x){toast(msg(x))}})})};
+  document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const d=drvOf(b.dataset.rm);open(`<h2>تمسح ${esc(d.name)}؟</h2><p class="mut">رحلاته هتفضل موجودة من غير سواق لحد ما تعيّن حد تاني.</p><button class="red w" id="yd">امسح</button>`,()=>$('yd').onclick=async()=>{try{await api.delDriver(d.id);close();toast('اتمسح')}catch(x){toast(msg(x))}})})};
 
 /* ========= الأدمن: الرحلات ========= */
 V.a_trips=()=>tripMgr(true);
@@ -1133,7 +1135,7 @@ AFTER.a_pts=()=>{AFTER.a_home();const e0=(st.points||[]).find(p=>p.id===st.editP
   $('pf').onsubmit=async e=>{e.preventDefault();const x={name:$('pN').value.trim(),price:+$('pP').value,car:+$('pC').value||0,dir:$('pD').value,...(LL||{})};if(st.editPt)x.id=st.editPt;try{await api.savePoint(x);st.editPt=null;toast('اتحفظ ✓');render()}catch(y){toast(msg(y))}};
   const px=$('pX');if(px)px.onclick=()=>{st.editPt=null;render()};
   document.querySelectorAll('[data-pe]').forEach(b=>b.onclick=()=>{st.editPt=b.dataset.pe;render();scrollTo({top:0,behavior:'smooth'})});
-  document.querySelectorAll('[data-px]').forEach(b=>b.onclick=async()=>{try{await api.delPoint(b.dataset.px);toast('اتحذف')}catch(x){toast(msg(x))}})};
+  document.querySelectorAll('[data-px]').forEach(b=>b.onclick=async()=>{try{await api.delPoint(b.dataset.px);toast('اتمسح')}catch(x){toast(msg(x))}})};
 
 /* اسم التطبيق واللوجو (سوبر أدمن) */
 let newLogo=null;

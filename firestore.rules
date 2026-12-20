@@ -134,7 +134,9 @@ service cloud.firestore {
 
     // الصور الشخصية: صاحبها يحطها أو يشيلها، والسواق والأدمن يشوفوها
     match /avatars/{uid} {
-      allow read: if signed() && (request.auth.uid == uid || can('users') || can('bookings') || can('trips') || isDriver());
+      allow read: if signed() && (request.auth.uid == uid || can('users') || can('bookings') || can('trips') || isDriver()
+        // صور السواقين والأدمنز يشوفها أي حد متفعّل (صور الركاب لأ)
+        || (ok() && get(/databases/$(database)/documents/users/$(uid)).data.get('role', 'passenger') != 'passenger'));
       allow delete: if signed() && (request.auth.uid == uid || isSuper() || can('del'));
       allow create, update: if signed() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['p','at'])
@@ -144,7 +146,9 @@ service cloud.firestore {
 
     // الصورة بمقاسها الطبيعي وجودة عالية (بتتفتح لما تدوس على الصورة)
     match /photos/{uid} {
-      allow read: if signed() && (request.auth.uid == uid || can('users') || can('bookings') || can('trips') || isDriver());
+      allow read: if signed() && (request.auth.uid == uid || can('users') || can('bookings') || can('trips') || isDriver()
+        // صور السواقين والأدمنز يشوفها أي حد متفعّل (صور الركاب لأ)
+        || (ok() && get(/databases/$(database)/documents/users/$(uid)).data.get('role', 'passenger') != 'passenger'));
       allow delete: if signed() && (request.auth.uid == uid || isSuper() || can('del'));
       allow create, update: if signed() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['p','at'])
