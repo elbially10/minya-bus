@@ -4,3 +4,8 @@ functions/node_modules/
 public/img/
 public/qr.svg
 public/qr.png
+public/abu-elbanat.apk
+android/app/build/
+android/.gradle/
+android/app/src/main/res/mipmap-*/
+android/app/src/main/res/drawable/splash.png

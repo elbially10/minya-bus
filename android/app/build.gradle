@@ -1,0 +1,17 @@
+plugins { id 'com.android.application' }
+def ks = System.getenv('MB_KS'), kp = System.getenv('MB_KP')
+android {
+    namespace 'com.abuelbanat.trips'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.abuelbanat.trips'
+        minSdk 21
+        targetSdk 34
+        versionCode (System.getenv('MB_VC') ?: '1') as int
+        versionName System.getenv('MB_VN') ?: '1.0'
+    }
+    signingConfigs { release { storeFile file(ks); storePassword kp; keyAlias 'abuelbanat'; keyPassword kp } }
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.release } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0' }

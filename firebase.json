@@ -1,1 +1,124 @@
-{"hosting": {"public": "public", "ignore": ["firebase.json", "**/.*"], "headers": [{"source": "**/*.html", "headers": [{"key": "Cache-Control", "value": "no-cache"}]}, {"source": "/", "headers": [{"key": "Cache-Control", "value": "no-cache"}]}, {"source": "/sw.js", "headers": [{"key": "Cache-Control", "value": "no-cache"}]}, {"source": "/manifest.webmanifest", "headers": [{"key": "Cache-Control", "value": "no-cache"}]}, {"source": "/icons/**", "headers": [{"key": "Cache-Control", "value": "public, max-age=3600"}]}, {"source": "/app3.webmanifest", "headers": [{"key": "Cache-Control", "value": "no-cache"}, {"key": "Content-Type", "value": "application/manifest+json"}]}, {"source": "/img/**", "headers": [{"key": "Cache-Control", "value": "public, max-age=3600"}]}]}, "firestore": {"rules": "firestore.rules"}, "functions": [{"source": "functions", "codebase": "default", "ignore": ["node_modules", ".git", "*.local"]}]}
+{
+ "hosting": {
+  "public": "public",
+  "ignore": [
+   "firebase.json",
+   "**/.git/**",
+   "**/.firebase/**",
+   "**/node_modules/**"
+  ],
+  "headers": [
+   {
+    "source": "**/*.html",
+    "headers": [
+     {
+      "key": "Cache-Control",
+      "value": "no-cache"
+     }
+    ]
+   },
+   {
+    "source": "/",
+    "headers": [
+     {
+      "key": "Cache-Control",
+      "value": "no-cache"
+     }
+    ]
+   },
+   {
+    "source": "/sw.js",
+    "headers": [
+     {
+      "key": "Cache-Control",
+      "value": "no-cache"
+     }
+    ]
+   },
+   {
+    "source": "/manifest.webmanifest",
+    "headers": [
+     {
+      "key": "Cache-Control",
+      "value": "no-cache"
+     }
+    ]
+   },
+   {
+    "source": "/icons/**",
+    "headers": [
+     {
+      "key": "Cache-Control",
+      "value": "public, max-age=3600"
+     }
+    ]
+   },
+   {
+    "source": "/app3.webmanifest",
+    "headers": [
+     {
+      "key": "Cache-Control",
+      "value": "no-cache"
+     },
+     {
+      "key": "Content-Type",
+      "value": "application/manifest+json"
+     }
+    ]
+   },
+   {
+    "source": "/img/**",
+    "headers": [
+     {
+      "key": "Cache-Control",
+      "value": "public, max-age=3600"
+     }
+    ]
+   },
+   {
+    "source": "/.well-known/assetlinks.json",
+    "headers": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     },
+     {
+      "key": "Cache-Control",
+      "value": "no-cache"
+     }
+    ]
+   },
+   {
+    "source": "/abu-elbanat.apk",
+    "headers": [
+     {
+      "key": "Content-Type",
+      "value": "application/vnd.android.package-archive"
+     },
+     {
+      "key": "Content-Disposition",
+      "value": "attachment; filename=abu-elbanat.apk"
+     },
+     {
+      "key": "Cache-Control",
+      "value": "no-cache"
+     }
+    ]
+   }
+  ]
+ },
+ "firestore": {
+  "rules": "firestore.rules"
+ },
+ "functions": [
+  {
+   "source": "functions",
+   "codebase": "default",
+   "ignore": [
+    "node_modules",
+    ".git",
+    "*.local"
+   ]
+  }
+ ]
+}
