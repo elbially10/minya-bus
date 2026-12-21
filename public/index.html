@@ -343,6 +343,10 @@ const loadJS=src=>new Promise((r,j)=>{const s=document.createElement('script');s
 const loadCSS=href=>new Promise(r=>{const l=document.createElement('link');l.rel='stylesheet';l.href=href;l.onload=l.onerror=r;document.head.appendChild(l)});
 async function H(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('mb2:'+s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return 'p'+s.length+s}}
 function toast(t){const e=$('toast');e.textContent=t;e.classList.remove('hide');e.style.animation='none';e.offsetWidth;e.style.animation='';clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hide'),2600)}
+const latD=v=>String(v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+const normPw=v=>latD(v).trim();
+/* الأشكال اللي ممكن يكون الباسورد اتحفظ بيها زمان (أرقام عربي، أول حرف كابيتال، مسافات) */
+const pwVars=raw=>{const p=normPw(raw),ar=p.replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);return [...new Set([p,raw,p.charAt(0).toLowerCase()+p.slice(1),ar])].filter(x=>x&&x.length>=6)};
 function msg(e){const c=String(e?.code||e?.message||e);
   if(/invalid-credential|wrong-password|user-not-found|bad/.test(c))return 'رقم الموبايل أو الباسورد غلط';
   if(/noprof/.test(c))return 'الحساب ده اتمسح. لو عاوز ترجع، اعمل «حساب جديد» بنفس الرقم';
@@ -410,7 +414,7 @@ function DemoAPI(){
     async updateMe(p){Object.assign(S.users.find(x=>x.uid===S.session),p);emit()},
     async deleteUser(uid){S.users=S.users.filter(x=>x.uid!==uid);if(S.av)delete S.av[uid];if(S.avf)delete S.avf[uid];emit()},
     async renameMe(o,n){const u=S.users.find(x=>x.uid===S.session);Object.assign(u,{name:n,prevName:o});S.bookings.filter(b=>b.uid===u.uid).forEach(b=>{b.name=n;b.prevName=o;if(b.status==='active'){const t=S.trips.find(x=>x.id===b.tripId);if(t){t.seatNames={...(t.seatNames||{})};(b.seats||[]).forEach(k=>t.seatNames[k]=n)}}});emit()},
-    async changePw(cur,nw){const u=S.users.find(x=>x.uid===S.session);if(u.h!==await H(cur))throw new Error('bad');if(nw.length<6)throw new Error('weak-password');u.h=await H(nw);emit()},
+    async changePw(cur,nw){const u=S.users.find(x=>x.uid===S.session);if(u.h!==await H(normPw(cur)))throw new Error('bad');if(normPw(nw).length<6)throw new Error('weak-password');u.h=await H(normPw(nw));emit()},
     watchTrips(cb){return sub(()=>cb(cp(S.trips.filter(t=>t.date>=today()))))},
     async book(b,v){let t=S.trips.find(x=>x.id===b.tripId);if(!t&&v){t={...v,taken:[]};delete t.v;S.trips.push(t)}if(!t||t.cancelled||b.seats.some(n=>t.taken.includes(n)))throw new Error('taken');t.taken=[...t.taken,...b.seats];t.seatNames={...(t.seatNames||{})};b.seats.forEach(n=>t.seatNames[n]=String(b.name).trim());const r={...b,id:id(),createdAt:Date.now()};S.bookings.push(r);emit();return cp(r)},
     watchMine(uid,cb){return sub(()=>cb(cp(S.bookings.filter(b=>b.uid===uid))))},
@@ -494,7 +498,10 @@ function FireAPI(){
       const tm=new Map();docs.forEach(d=>{const b=d.data();if(b.status==='active'&&b.tripId){if(!tm.has(b.tripId))tm.set(b.tripId,[]);tm.get(b.tripId).push(...(b.seats||[]))}});
       for(const [t,seats] of tm){const p={};seats.forEach(k=>p['seatNames.'+k]=n);try{await db.doc('trips/'+t).update(p)}catch(e){}}
       return docs.length},
-    async changePw(cur,nw){const u=auth.currentUser;await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,cur));await u.updatePassword(nw)},
+    async changePw(cur,nw){const u=auth.currentUser;let ok=false,er;for(const v of pwVars(cur)){try{await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,v));ok=true;break}catch(x){er=x;if(!/invalid-credential|wrong-password/.test(String(x?.code||'')))throw x}}if(!ok)throw er;
+      await u.updatePassword(normPw(nw));
+      /* نتأكد إن الجديد اتسجل فعلًا عند فايربيز قبل ما نقول تمام */
+      await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,normPw(nw)));await u.getIdToken(true)},
     watchTrips(cb){return db.collection('trips').where('date','>=',today()).onSnapshot(s=>cb(list(s)),bad)},
     async book(b,v){const tr=db.doc('trips/'+b.tripId),br=db.collection('bookings').doc();
       await db.runTransaction(async tx=>{const s=await tx.get(tr);
@@ -722,7 +729,7 @@ function render(){
 const V={},AFTER={};
 V.auth=()=>`<div class="auth"><div class="seg" style="margin-bottom:12px"><button data-at="login" aria-pressed="${st.authTab==='login'}">تسجيل دخول</button><button data-at="reg" aria-pressed="${st.authTab==='reg'}">حساب جديد</button></div>
   <form id="af" class="gl">${st.authTab==='reg'?'<label for="aN">الاسم بالكامل</label><input id="aN" autocomplete="name" required>':''}
-  <label for="aPh">رقم الموبايل</label><input id="aPh" class="ltr" inputmode="tel" autocomplete="tel" placeholder="01xxxxxxxxx" required>
+  <label for="aPh">رقم الموبايل</label><input id="aPh" class="ltr" inputmode="tel" autocomplete="username" placeholder="01xxxxxxxxx" required>
   <label for="aPw">الباسورد</label><div class="pwb"><input id="aPw" class="ltr" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="${st.authTab==='reg'?'new-password':'current-password'}" required minlength="6"><button type="button" id="pwEye" aria-label="اظهر الباسورد">👁</button></div>
   <button class="pri w" style="margin-top:18px">${st.authTab==='reg'?'اعمل الحساب':'دخول'}</button><div class="err" id="aE"></div>
   ${st.authTab==='reg'?'<p class="mut" style="margin:0">بعد التسجيل الأدمن بيوافق على حسابك مرة واحدة، وبعد كده تدخل عادي.</p>':''}</form>
@@ -732,7 +739,7 @@ AFTER.auth=()=>{const eye=$('pwEye');if(eye)eye.onclick=()=>{const i=$('aPw');i.
   $('af').onsubmit=async e=>{e.preventDefault();const lat=v=>v.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)),ph=lat($('aPh').value).replace(/\D/g,''),raw=$('aPw').value,pw=lat(raw).trim();$('aE').textContent='';
     if(!/^01[0125]\d{8}$/.test(ph))return $('aE').textContent='الرقم لازم يكون 11 رقم ويبدأ بـ 010 أو 011 أو 012 أو 015';
     const btn=e.submitter;if(btn)btn.disabled=true;st.authBusy=1;
-    try{const me=st.authTab==='reg'?await api.register($('aN').value.trim(),ph,pw):await (async()=>{const vs=[...new Set([raw,pw,pw.charAt(0).toLowerCase()+pw.slice(1)])];let er;for(const v of vs){try{return await api.login(ph,v)}catch(x){er=x;if(!/invalid-credential|wrong-password|bad/.test(String(x?.code||x?.message)))throw x}}throw er})();
+    try{const me=st.authTab==='reg'?await api.register($('aN').value.trim(),ph,pw):await (async()=>{const vs=pwVars(raw);let er;for(const v of vs){try{return await api.login(ph,v)}catch(x){er=x;if(!/invalid-credential|wrong-password|bad/.test(String(x?.code||x?.message)))throw x}}throw er})();
       if(!me){try{await api.logout()}catch(e){}throw new Error('noprof')}st.authBusy=0;enter(me)}catch(x){st.authBusy=0;$('aE').textContent=msg(x);if(btn)btn.disabled=false}}};
 
 V.pending=()=>{const r=st.me.status==='rejected';return `<div class="auth gl" style="text-align:center;padding:30px 20px">
@@ -1324,7 +1331,7 @@ V.me=()=>{const me=st.me;return `${st.needPhoto?`<div class="gl" style="margin-b
     <label for="pPh">رقم الموبايل</label><input id="pPh" class="ltr" value="${esc(me.phone)}" disabled style="opacity:.65">
     <p class="mut" style="margin:6px 0 0">🔒 رقم الموبايل هو اللي بتدخل بيه، فمينفعش يتغير.</p>
     <button class="pri w" style="margin-top:12px">احفظ الاسم</button></form>
-  <form class="gl" id="pW" style="margin-top:14px"><h3 style="margin:0 0 6px;font-size:17px">تغيير الباسورد</h3>
+  <form class="gl" id="pW" style="margin-top:14px"><h3 style="margin:0 0 6px;font-size:17px">تغيير الباسورد</h3><input type="text" autocomplete="username" value="${esc(me.phone)}" readonly hidden aria-hidden="true">
     <input type="text" autocomplete="username" value="${esc(me.phone)}" class="hide" aria-hidden="true" tabindex="-1">
     <label for="pW0">الباسورد القديم</label><input id="pW0" type="password" autocomplete="current-password" required>
     <label for="pW1">الباسورد الجديد</label><input id="pW1" type="password" autocomplete="new-password" minlength="6" required>
@@ -1340,7 +1347,7 @@ AFTER.me=()=>{const me=st.me;getAvC(me.uid).then(p=>$('pX')?.classList.toggle('h
   $('pW').onsubmit=async e=>{e.preventDefault();const E=$('pWE'),a=$('pW1').value,b=$('pW2').value;E.textContent='';
     if(a.length<6){E.textContent='الباسورد الجديد لازم 6 حروف أو أرقام على الأقل';return}if(a!==b){E.textContent='الباسورد الجديد مش زي بعضه في الخانتين';return}
     const btn=e.submitter;if(btn)btn.disabled=true;
-    try{await api.changePw($('pW0').value,a);$('pW').reset();toast('الباسورد اتغير ✓')}catch(x){E.textContent=/invalid-credential|wrong-password|bad/.test(String(x?.code||x?.message))?'الباسورد القديم غلط':msg(x)}finally{if(btn)btn.disabled=false}}};
+    try{await api.changePw($('pW0').value,a);$('pW').reset();toast('الباسورد اتغير ✓ — استخدم الجديد من دلوقتي');try{if(window.PasswordCredential)await navigator.credentials.store(new PasswordCredential({id:st.me.phone,password:normPw(a),name:st.me.name}))}catch(e){}}catch(x){E.textContent=/invalid-credential|wrong-password|bad/.test(String(x?.code||x?.message))?'الباسورد القديم غلط':msg(x)}finally{if(btn)btn.disabled=false}}};
 
 /* التحقق */
 V.a_ver=()=>`<h2>اتأكد من إيصال</h2><p class="mut">اكتب الكود اللي في إيصال الراكب.</p>
