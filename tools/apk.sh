@@ -34,5 +34,5 @@ mk $L 288 $R/drawable/splash.png
 VC=$(date +%s); VC=$(( (VC - 1790000000) / 60 ))
 cd android
 MB_KS=$K/key.jks MB_KP="$(cat $K/pass)" MB_VC=$VC MB_VN="1.$VC" gradle -q assembleRelease --no-daemon
-cp app/build/outputs/apk/release/app-release.apk "$ROOT/public/abu-elbanat.apk"
-cd "$ROOT"; ls -la public/abu-elbanat.apk; echo "SHA256 $FP"
+rm -f "$ROOT/public/abu-elbanat.apk"; cp app/build/outputs/apk/release/app-release.apk ~/abu-elbanat.apk
+cd "$ROOT"; ls -la ~/abu-elbanat.apk; echo "SHA256 $FP"
