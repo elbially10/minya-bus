@@ -103,6 +103,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) { }
 
         if (b != null) web.restoreState(b); else web.loadUrl(startUrl(getIntent()));
+        PushService.channels(this);
         Updater.check(this);
     }
 
@@ -190,6 +191,18 @@ public class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public void stopLive() { runOnUiThread(() -> { LiveService.listener = null; LiveService.stop(MainActivity.this); }); }
+        /** يفتح إعدادات النغمة لنوع الإشعار ده (من نغمات الموبايل أو أي أغنية) */
+        @JavascriptInterface public void openTone(String ch) {
+            runOnUiThread(() -> {
+                PushService.channels(MainActivity.this);
+                try {
+                    Intent i = Build.VERSION.SDK_INT >= 26
+                        ? new Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()).putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, ch)
+                        : new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
+                    startActivity(i);
+                } catch (Exception e) { }
+            });
+        }
         @JavascriptInterface public String getFcmToken() { return PushService.token(MainActivity.this); }
         @JavascriptInterface public void openExternal(String url) { runOnUiThread(() -> openOutside(Uri.parse(url))); }
     }

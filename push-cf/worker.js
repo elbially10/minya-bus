@@ -38,7 +38,7 @@ async function sendFcm(env, m) {
   if (!env.FCM_SA || typeof m.fcm !== "string" || m.fcm.length > 400) return 400;
   const p = m.data || {};
   const data = { title: S(p.title, 120) || "أبو البنات للرحلات", body: S(p.body, 600), tag: S(p.tag, 80), url: S(p.url, 200).startsWith("/") ? S(p.url, 200) : "/" };
-  const msg = { message: { token: m.fcm, data, android: { priority: "HIGH", ttl: "900s", notification: { title: data.title, body: data.body, tag: data.tag || undefined, channel_id: "trips", sound: "default", default_vibrate_timings: true } }, notification: { title: data.title, body: data.body } } };
+  const msg = { message: { token: m.fcm, data, android: { priority: "HIGH", ttl: "900s", notification: { title: data.title, body: data.body, tag: data.tag || undefined, channel_id: /^new-/.test(data.tag) ? "book" : /^(pay|rp)-/.test(data.tag) ? "pay" : "trips", sound: "default", default_vibrate_timings: true } }, notification: { title: data.title, body: data.body } } };
   const r = await fetch(`https://fcm.googleapis.com/v1/projects/${PROJECT}/messages:send`, { method: "POST", headers: { authorization: "Bearer " + await googleToken(env), "content-type": "application/json" }, body: JSON.stringify(msg) });
   return r.status;
 }

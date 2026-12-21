@@ -50,6 +50,10 @@ service cloud.firestore {
     match /drivers/{id} {
       allow read: if ok();
       allow write: if can('drivers');
+      // السواق يعدّل بيانات عربيته بس (النمرة والموديل والنوع ورقمها في الخط)
+      allow update: if isDriver() && id == myDrv()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['kind','carNo','model','pl','pn'])
+        && request.resource.data.kind in ['micro','car'];
     }
 
     // أرقام موبايلات السواقين: كل المتفعّلين يشوفوها (أرقام الركاب مش بتظهر لبعض)
@@ -92,7 +96,7 @@ service cloud.firestore {
         || (can('bookings') && only(['taken','seatNames','lastCx']))
         // صلاحية "مسح الرحلات اللي ميعادها عدّى": يشيل الرحلة من القايمة بس
         || (can('clean') && only(['hidden']) && request.resource.data.hidden == true && tripPast(resource.data))
-        || (isDriver() && resource.data.get('driverId', '') == myDrv() && only(['live','cancelled','hidden']))
+        || (isDriver() && resource.data.get('driverId', '') == myDrv() && only(['live','cancelled','hidden','endedAt']))
         || (ok() && only(['taken','seatNames'])
             && request.resource.data.taken.hasAll(resource.data.taken)
             && request.resource.data.taken.size() <= 14)
