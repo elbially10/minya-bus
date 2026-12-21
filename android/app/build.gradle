@@ -7,10 +7,10 @@ android {
         applicationId 'com.abuelbanat.trips'
         minSdk 21
         targetSdk 34
-        versionCode (System.getenv('MB_VC') ?: '1') as int
-        versionName System.getenv('MB_VN') ?: '1.0'
+        versionCode = Integer.parseInt(System.getenv('MB_VC') ?: '1')
+        versionName = (System.getenv('MB_VN') ?: '1.0')
     }
-    signingConfigs { release { storeFile file(ks); storePassword kp; keyAlias 'abuelbanat'; keyPassword kp } }
+    signingConfigs { release { storeFile = file(ks); storePassword = kp; keyAlias = 'abuelbanat'; keyPassword = kp } }
     buildTypes { release { minifyEnabled false; signingConfig signingConfigs.release } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
