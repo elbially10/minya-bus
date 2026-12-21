@@ -103,6 +103,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) { }
 
         if (b != null) web.restoreState(b); else web.loadUrl(startUrl(getIntent()));
+        Updater.check(this);
     }
 
     boolean pendingLive = false;
@@ -163,7 +164,7 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() { LiveService.listener = null; LiveService.stop(this); super.onDestroy(); }
 
     @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); web.saveState(o); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); Updater.resume(this); }
     @Override protected void onPause() { if (LiveService.running == null) web.onPause(); CookieManager.getInstance().flush(); super.onPause(); }
 
     /** حاجات الموقع بيطلبها من التطبيق */

@@ -2,3 +2,7 @@ name = "minya-bus"
 main = "worker.js"
 compatibility_date = "2025-06-01"
 workers_dev = true
+
+# ملف التطبيق (APK) وبيانات آخر نسخة، عشان التطبيق يحدّث نفسه
+[assets]
+directory = "./public"

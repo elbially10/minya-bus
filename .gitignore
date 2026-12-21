@@ -9,3 +9,5 @@ android/.gradle/
 android/app/src/main/res/mipmap-*/
 android/app/src/main/res/drawable/splash.png
 android/app/google-services.json
+push-cf/public/abu-elbanat.apk
+push-cf/public/app.json
