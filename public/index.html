@@ -658,15 +658,16 @@ function nav(items){$('nav').classList.toggle('hide',!items);if(!items)return;
   $('navIn').innerHTML=items.map(([v,t,ic,n])=>`<button data-v="${v}" aria-pressed="${st.view===v||(v==='a_home'&&['a_req','a_drv','a_set','a_team','a_pts','a_brand'].includes(st.view))}"><svg viewBox="0 0 24 24">${ic}</svg>${t}${n?`<em>${n}</em>`:''}</button>`).join('')}
 /* زرار الرجوع في الموبايل/المتصفح: يرجع للصفحة اللي قبلها جوه التطبيق بدل ما يقفله */
 const okV=v=>!!V[v]&&!!st.me&&!(v[0]==='a'&&!isStaff())&&!(v==='d_home'&&!hasDrv()&&st.me.role!=='driver');
-const HS={d:0,cur:null,skip:0};
+const HS={d:0,cur:null,skip:0,sh:0,lb:0,pb:0};
 function hSet(o,push){HS.cur=o;try{push?history.pushState(o,''):history.replaceState(o,'')}catch(e){}}
 function hReset(){HS.d=0;hSet({mb:1,v:st.home,d:0});if(st.view!==st.home){HS.d=1;hSet({mb:1,v:st.view,d:1},1)}}
 function go(v){if(st.needPhoto&&v!=='me'){toast('حط صورتك الأول 📷');return}if(v===st.view){scrollTo({top:0,behavior:'smooth'});return}
-  if(st.me&&st.home){if(v===st.home&&HS.d>0){HS.skip=1;const n=HS.d;HS.d=0;HS.cur={mb:1,v,d:0};history.go(-n)}else{HS.d++;hSet({mb:1,v,d:HS.d},1)}}
+  if(st.me&&st.home){const pend=HS.pb;if(pend){clearTimeout(HS.pb);HS.pb=0}
+    if(v===st.home&&(HS.d>0||pend)){HS.skip=1;const n=HS.d+(pend?1:0);HS.d=0;HS.cur={mb:1,v,d:0};history.go(-n)}else{HS.d++;hSet({mb:1,v,d:HS.d},!pend)}}
   st.view=v;render();scrollTo({top:0,behavior:'smooth'})}
 addEventListener('popstate',e=>{if(HS.skip){HS.skip=0;return}
-  if(!$('lbx').classList.contains('hide')){$('lbx').classList.add('hide');if(HS.cur)hSet(HS.cur,1);return}
-  if(!$('ov').classList.contains('hide')){close();if(HS.cur)hSet(HS.cur,1);return}   /* لو في نافذة مفتوحة: الرجوع يقفلها بس */
+  if(HS.lb||!$('lbx').classList.contains('hide')){HS.lb=0;$('lbx').classList.add('hide');return}
+  if(HS.sh||!$('ov').classList.contains('hide')){HS.sh=0;$('ov').classList.add('hide');$('sheet').innerHTML='';return}   /* لو في نافذة مفتوحة: الرجوع يقفلها بس */
   const s=e.state;if(!s||!s.mb||!st.me)return;
   const v=okV(s.v)?s.v:st.home;HS.d=s.d||0;HS.cur=s;if(v!==st.view){st.view=v;render();scrollTo({top:0})}});
 $('navIn').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)};
@@ -788,8 +789,9 @@ AFTER.book=()=>{
   const nx=$('nx');if(nx)nx.onclick=checkout};
 
 /* ========= الشيت والدفع ========= */
-function open(html,after){$('sheet').innerHTML='<button class="x ghost" id="xx" aria-label="قفل">✕</button>'+html;$('ov').classList.remove('hide');$('xx').onclick=close;after&&after();fillAv()}
-function close(){$('ov').classList.add('hide');$('sheet').innerHTML=''}
+function shPush(){if(HS.pb){clearTimeout(HS.pb);HS.pb=0;HS.sh=1;return}if(!HS.sh){HS.sh=1;try{history.pushState({...(HS.cur||{}),sh:1},'')}catch(e){}}}
+function open(html,after){if($('ov').classList.contains('hide'))shPush();$('sheet').innerHTML='<button class="x ghost" id="xx" aria-label="قفل">✕</button>'+html;$('ov').classList.remove('hide');$('xx').onclick=close;after&&after();fillAv()}
+function close(){$('ov').classList.add('hide');$('sheet').innerHTML='';if(HS.sh){HS.sh=0;HS.pb=setTimeout(()=>{HS.pb=0;HS.skip=1;history.back()},80)}}
 $('ov').onclick=e=>{if(e.target===$('ov'))close()};
 function checkout(){
   const t=allTrips().find(x=>x.id===st.cur);if(!t)return;st.pick=null;let proof='';const s=st.set,pts=ptsFor(t.dir);
@@ -1276,9 +1278,10 @@ const AVC=new Map();const getAvC=uid=>{if(!uid)return Promise.resolve('');if(!AV
 const av=(uid,name,z,zoom)=>`<span class="avp${zoom?' zm':''}" data-av="${esc(uid||'')}" data-nm="${esc(name||'')}" style="--z:${z}px" role="img" aria-label="صورة ${esc(name||'')}">${esc(ini(name))}</span>`;
 function fillAv(){document.querySelectorAll('[data-av]').forEach(e=>{const u=e.dataset.av;if(!u||e.dataset.done===u)return;e.dataset.done=u;
   getAvC(u).then(p=>{if(p&&e.dataset.av===u){e.style.backgroundImage=`url("${p}")`;e.classList.add('has')}})})}
-function bigPhoto(src,name,uid){const l=$('lbx'),i=l.querySelector('img');i.src=src;l.classList.add('ld');if(uid)getFullC(uid).then(f=>{if(f&&!l.classList.contains('hide'))i.src=f;l.classList.remove('ld')});else l.classList.remove('ld');l.querySelector('b').textContent=name||'';l.classList.remove('hide');if(HS.cur)hSet(HS.cur,1)}
+function bigPhoto(src,name,uid){const l=$('lbx'),i=l.querySelector('img');i.src=src;l.classList.add('ld');if(uid)getFullC(uid).then(f=>{if(f&&!l.classList.contains('hide'))i.src=f;l.classList.remove('ld')});else l.classList.remove('ld');l.querySelector('b').textContent=name||'';l.classList.remove('hide');lbPush()}
 document.addEventListener('click',e=>{const a=e.target.closest('.avp.zm.has');if(!a)return;e.preventDefault();e.stopPropagation();getAvC(a.dataset.av).then(p=>p&&bigPhoto(p,a.dataset.nm,a.dataset.av))},true);
-$('lbx').onclick=()=>{$('lbx').classList.add('hide');if(history.state?.mb&&HS.cur)history.back()};
+function lbPush(){if(!HS.lb){HS.lb=1;try{history.pushState({...(HS.cur||{}),lb:1},'')}catch(e){}}}
+$('lbx').onclick=()=>{$('lbx').classList.add('hide');if(HS.lb){HS.lb=0;HS.skip=1;history.back()}};
 $('meBtn').onclick=()=>go('me');
 /* الصورة: نسخة صغيرة مربعة للدواير (400px)، ونسخة كاملة بمقاسها الطبيعي وجودة عالية بتتفتح لما تدوس عليها */
 const loadImg=f=>new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>ok(im);im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('img'))};im.src=u});
@@ -1316,7 +1319,7 @@ async function proofJpg(f){const im=await loadImg(f),W=im.naturalWidth,Hh=im.nat
   URL.revokeObjectURL(im.src);if(out.length>=850000)throw new Error('big');return out}
 const proofBtn=b=>b.proof&&b.pay!=='cash'?`<button class="ghost" type="button" data-pf="${esc(b.id)}">🧾 صورة التحويل</button>`:'';
 document.addEventListener('click',e=>{const x=e.target.closest('[data-pf]');if(!x)return;e.preventDefault();e.stopPropagation();const b=(st.all||[]).find(y=>y.id===x.dataset.pf)||(st.mine||[]).find(y=>y.id===x.dataset.pf);
-  toast('بنفتح صورة التحويل…');api.getProof(x.dataset.pf).then(p=>{if(!p)return toast('الصورة مش موجودة');const l=$('lbx');l.querySelector('img').src=p;l.querySelector('b').textContent='صورة تحويل '+(b?.name||'')+(b?.total?' · '+b.total+' ج':'');l.classList.remove('ld');l.classList.remove('hide');if(HS.cur)hSet(HS.cur,1)}).catch(()=>toast('مقدرناش نفتح الصورة'))},true);
+  toast('بنفتح صورة التحويل…');api.getProof(x.dataset.pf).then(p=>{if(!p)return toast('الصورة مش موجودة');const l=$('lbx');l.querySelector('img').src=p;l.querySelector('b').textContent='صورة تحويل '+(b?.name||'')+(b?.total?' · '+b.total+' ج':'');l.classList.remove('ld');l.classList.remove('hide');lbPush()}).catch(()=>toast('مقدرناش نفتح الصورة'))},true);
 async function makePhotos(f,crop){const im=await loadImg(f),W=im.naturalWidth,Hh=im.naturalHeight,s=Math.min(W,Hh);
   const c=crop?await crop(im):{sx:(W-s)/2,sy:(Hh-s)/2,sw:s};if(!c){URL.revokeObjectURL(im.src);return null}
   const z=Math.min(400,Math.round(c.sw));const thumb=drawHQ(im,c.sx,c.sy,c.sw,c.sw,z,z).toDataURL('image/jpeg',.9);
