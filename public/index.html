@@ -680,7 +680,7 @@ async function enter(me){
   $('hello').textContent=me?('أهلاً '+me.name+(me.role!=='passenger'?' · '+roleLabel(me):'')):'منية النصر ⇄ موقف السلام';
   $('scene').classList.toggle('sm',!!me&&me.status==='approved');
   if(!me){st.view='auth';st.authTab='login';return render()}
-  offs.push(api.watchMe(me.uid,u=>{if(u&&sig(u)!==sig(st.me)){toast('صلاحياتك اتغيرت');enter(u)}}));setTimeout(()=>{initVapid();pushSub()},1500);
+  offs.push(api.watchMe(me.uid,u=>{if(u&&sig(u)!==sig(st.me)){toast('صلاحياتك اتغيرت');enter(u)}}));setTimeout(()=>{initVapid();pushSub();askNotif()},1500);
   st.needPhoto=0;if(me.role!=='super'&&!DEMO_SKIP_PHOTO){let p='';try{p=await getAvC(me.uid)}catch(e){}if(st.me!==me)return;if(!p){st.needPhoto=1;st.home='me';st.view='me';return render()}}
   if(me.status!=='approved'){st.view='pending';return render()}
   offs.push(api.watchTrips(onTrips),api.watchSchedules(s=>{st.scheds=s;soft()}),api.watchPoints(p=>{st.points=p;soft()}),api.watchSettings(s=>{st.set=s;soft()}),api.watchDrivers(d=>{st.drivers=d;soft()}));
@@ -1389,6 +1389,20 @@ async function sendPush(t,payload){try{if(DEMO||!PUSH||!st.brand?.vapidPub||(!t.
   if(!sendPush.k){const j=await api.getVapid();if(!j)return;sendPush.k=await crypto.subtle.importKey('jwk',j,{name:'ECDSA',namedCurve:'P-256'},false,['sign'])}
   const txt=JSON.stringify(payload).slice(0,2500),msgs=await Promise.all(subs.map(async x=>({endpoint:x.endpoint,auth:await vjwt(x.endpoint,sendPush.k),body:b64e(await wpEnc(x,txt))})));
   const tok=await api.idToken();if(!tok)return;await fetch(PUSH+'/send',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({msgs})})}catch(e){console.warn('send push',e)}}
+
+/* أول ما أي حد يفتح التطبيق: نطلب منه يفعّل الإشعارات (عشان توصله حتى والتطبيق مقفول) */
+function askNotif(){if(DEMO||!st.me||st.needPhoto||st.me.status!=='approved'||!$('ov').classList.contains('hide'))return;
+  const why=st.me.role==='passenger'?['🚐 العربية وصلت مكانك','✅ الدفع اتأكد والإيصال جاهز','❌ لو التحويل موصلش']:['🎫 حجز جديد في رحلتك','✅ الراكب ركب','📱 تحويل محتاج تأكيدك'];
+  const list=`<ul style="line-height:2;padding-inline-start:20px;margin:10px 0">${why.map(x=>`<li>${x}</li>`).join('')}</ul>`;
+  if(!('Notification' in window)||!('PushManager' in window)){if(isIOSd&&!standalone()&&!sessionStorage.getItem('mb-nios')){sessionStorage.setItem('mb-nios',1);open(`<h2>🔔 عشان توصلك الإشعارات على الآيفون</h2><p>لازم التطبيق يتثبّت على الشاشة الأول:</p><ol style="line-height:2.1;padding-inline-start:20px"><li>افتح الموقع من <b>Safari</b></li><li>دوس زرار المشاركة <b>⬆️</b></li><li>اختار <b>Add to Home Screen</b></li><li>افتح التطبيق من الأيقونة، وهيطلب منك تفعّل الإشعارات</li></ol><button class="pri w" id="nfOk">تمام</button>`,()=>$('nfOk').onclick=close)}return}
+  const P=Notification.permission;
+  if(P==='granted'){pushSub();return}
+  if(P==='default'){if(sessionStorage.getItem('mb-nask'))return;sessionStorage.setItem('mb-nask',1);
+    open(`<div style="text-align:center"><div style="font-size:54px;line-height:1">🔔</div><h2>فعّل الإشعارات</h2></div><p>عشان يوصلك كل جديد على طول، <b>حتى والتطبيق مقفول</b>:</p>${list}<button class="pri w" id="nfY" style="min-height:54px;font-size:17px">🔔 فعّل الإشعارات</button><button class="ghost w" id="nfN" style="margin-top:8px">بعدين</button><p class="mut" style="font-size:12px;margin-top:10px">لما يطلعلك سؤال من المتصفح دوس <b>Allow / سماح</b>.</p>`,()=>{
+      $('nfN').onclick=close;$('nfY').onclick=async()=>{let r='default';try{r=await Notification.requestPermission()}catch(e){}close();
+        if(r==='granted'){await pushSub();toast('الإشعارات اشتغلت ✓');note('الإشعارات شغالة ✓','كده هيوصلك كل جديد حتى والتطبيق مقفول.','ntf-ok')}else if(r==='denied')setTimeout(askNotif,400);render()}});return}
+  if(P==='denied'){const k='mb-nden-'+today();if(localStorage.getItem(k))return;try{localStorage.setItem(k,1)}catch(e){}
+    open(`<h2>🔕 الإشعارات مقفولة</h2><p>كده مش هيوصلك ${st.me.role==='passenger'?'إن العربية وصلت':'الحجوزات الجديدة'}. افتحها كده:</p><ol style="line-height:2;padding-inline-start:20px"><li>دوس على القفل 🔒 جنب عنوان الموقع فوق (أو ⋮ ← معلومات التطبيق لو مثبّت)</li><li>اختار <b>الأذونات / Permissions</b> ← <b>الإشعارات</b></li><li>خليها <b>سماح / Allow</b>، وبعدين افتح التطبيق تاني</li></ol><p class="mut">ولو موبايلك شاومي أو أوبو أو ريلمي: من الإعدادات خلّي «توفير البطارية» لكروم (أو للتطبيق) <b>بدون قيود</b> عشان الإشعارات توصل والتطبيق مقفول.</p><button class="pri w" id="nfOk">تمام</button>`,()=>$('nfOk').onclick=close)}}
 async function pushSub(){try{if(DEMO||!PUSH||!st.me||!('PushManager' in window)||Notification.permission!=='granted')return;const VAPID=await vapidKey();if(!VAPID)return;
   const reg=await navigator.serviceWorker.ready;let sb=await reg.pushManager.getSubscription();
   if(!sb)sb=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});
