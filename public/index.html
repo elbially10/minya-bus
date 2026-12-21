@@ -857,7 +857,7 @@ const hhmm=t=>{const d=new Date(t);return T12(String(d.getHours()).padStart(2,'0
 function cxRow(b){if(b.status!=='active'||b.boarded||pastB(b))return '';
   if(cxOk(b)){const left=(cxEnd(b)-Date.now())/60000;return `<div class="acts" style="margin-top:6px;align-items:center"><button class="red" data-pc="${esc(b.id)}">ألغي الحجز</button><span class="mut" style="font-size:.85em">متاح لحد ${hhmm(cxEnd(b))} (فاضل ${left<60?Math.max(1,Math.floor(left))+' دقيقة':Math.floor(left/60)+' س '+Math.floor(left%60)+' د'})</span></div>`}
   return `<div class="mut" style="margin-top:6px;font-size:.85em">🔒 مينفعش تلغي الحجز ده، عدّى ${CXH} ساعات على الحجز. لو محتاج حاجة كلّم السواق.</div>`}
-async function note(title,body,tag){toast(body);try{const r=await navigator.serviceWorker?.getRegistration();if(r&&window.Notification&&Notification.permission==='granted')r.showNotification(title,{body,tag,icon:'/img/am3-192.png',badge:'/img/am3-192.png',dir:'rtl',lang:'ar'})}catch(e){}}
+async function note(title,body,tag){toast(body);try{if(window.AndroidApp){AndroidApp.notify(String(title||''),String(body||''),'');return}}catch(e){}try{const r=await navigator.serviceWorker?.getRegistration();if(r&&window.Notification&&Notification.permission==='granted')r.showNotification(title,{body,tag,icon:'/img/am3-192.png',badge:'/img/am3-192.png',dir:'rtl',lang:'ar'})}catch(e){}}
 function selfCancel(b){if(!b)return;
   if(!cxOk(b)){note('مينفعش تلغي الحجز','عدّى '+CXH+' ساعات على حجزك، فمينفعش تلغيه دلوقتي. كلّم السواق لو محتاج حاجة.','cx-'+b.id);render();return}
   open(`<h2>تلغي حجزك؟</h2><p class="mut">كراسي ${esc((b.seats||[]).join('، '))} · ${T12(b.trip?.time)} ${dLabel(b.trip?.date)}</p>${b.payStatus==='paid'?'<p class="mut">إنت دافع تحويل، كلّم الأدمن عشان ترجيع الفلوس.</p>':''}<button class="red w" id="pcY">أيوه ألغي الحجز</button>`,()=>$('pcY').onclick=async()=>{
@@ -1391,7 +1391,7 @@ async function sendPush(t,payload){try{if(DEMO||!PUSH||!st.brand?.vapidPub||(!t.
   const tok=await api.idToken();if(!tok)return;await fetch(PUSH+'/send',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({msgs})})}catch(e){console.warn('send push',e)}}
 
 /* أول ما أي حد يفتح التطبيق: نطلب منه يفعّل الإشعارات (عشان توصله حتى والتطبيق مقفول) */
-function askNotif(){if(DEMO||!st.me||st.needPhoto||st.me.status!=='approved'||!$('ov').classList.contains('hide'))return;
+function askNotif(){if(window.AndroidApp){try{if(!DEMO&&!AndroidApp.canNotify())AndroidApp.askNotify()}catch(e){}return}if(DEMO||!st.me||st.needPhoto||st.me.status!=='approved'||!$('ov').classList.contains('hide'))return;
   const why=st.me.role==='passenger'?['🚐 العربية وصلت مكانك','✅ الدفع اتأكد والإيصال جاهز','❌ لو التحويل موصلش']:['🎫 حجز جديد في رحلتك','✅ الراكب ركب','📱 تحويل محتاج تأكيدك'];
   const list=`<ul style="line-height:2;padding-inline-start:20px;margin:10px 0">${why.map(x=>`<li>${x}</li>`).join('')}</ul>`;
   if(!('Notification' in window)||!('PushManager' in window)){if(isIOSd&&!standalone()&&!sessionStorage.getItem('mb-nios')){sessionStorage.setItem('mb-nios',1);open(`<h2>🔔 عشان توصلك الإشعارات على الآيفون</h2><p>لازم التطبيق يتثبّت على الشاشة الأول:</p><ol style="line-height:2.1;padding-inline-start:20px"><li>افتح الموقع من <b>Safari</b></li><li>دوس زرار المشاركة <b>⬆️</b></li><li>اختار <b>Add to Home Screen</b></li><li>افتح التطبيق من الأيقونة، وهيطلب منك تفعّل الإشعارات</li></ol><button class="pri w" id="nfOk">تمام</button>`,()=>$('nfOk').onclick=close)}return}
@@ -1426,7 +1426,7 @@ function checkArrivals(){if(st.me?.role!=='passenger')return;let hit=null;
 
 /* ========= تثبيت التطبيق على الموبايل (PWA) ========= */
 let instEvt=null;
-const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const standalone=()=>!!window.AndroidApp||matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function showInst(){$('instBtn').classList.toggle('hide',standalone()||!(instEvt||isIOS))}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;showInst()});
@@ -1439,7 +1439,7 @@ showInst();
 /* اللي فتح من الـ QR: نعرضله التثبيت على طول (المتصفح مش بيسمح يتثبّت من غير ما الشخص يدوس مرة) */
 const fromQR=new URLSearchParams(location.search).get('src')==='qr';
 /* تطبيق الأندرويد (APK): لو الشخص فاتح من التطبيق نفسه منظهرلوش زرار التنزيل */
-const inApk=(()=>{try{if(new URLSearchParams(location.search).get('src')==='apk'||document.referrer.startsWith('android-app://com.abuelbanat.trips'))sessionStorage.setItem('mb-apk',1);return !!sessionStorage.getItem('mb-apk')}catch(e){return false}})();
+const inApk=(()=>{try{if(window.AndroidApp)return true;if(new URLSearchParams(location.search).get('src')==='apk'||document.referrer.startsWith('android-app://com.abuelbanat.trips'))sessionStorage.setItem('mb-apk',1);return !!sessionStorage.getItem('mb-apk')}catch(e){return false}})();
 if(/android/i.test(navigator.userAgent)&&!inApk&&!standalone()){const f=document.querySelector('footer');if(f){const a=document.createElement('a');a.href='https://github.com/elbially10/minya-bus/releases/latest/download/abu-elbanat.apk';a.target='_blank';a.rel='noopener';a.className='apkdl';a.innerHTML='🤖 نزّل تطبيق أندرويد (APK)';f.prepend(a)}}
 const inApp=/FBAN|FBAV|Instagram|Line\/|Snapchat|WhatsApp|; wv\)|MicroMessenger/i.test(navigator.userAgent);
 function qrInstall(){if(standalone()||!$('ov').classList.contains('hide'))return;

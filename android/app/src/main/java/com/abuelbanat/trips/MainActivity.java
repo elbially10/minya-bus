@@ -1,0 +1,168 @@
+package com.abuelbanat.trips;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.webkit.*;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+import android.view.Gravity;
+
+/** تطبيق أبو البنات للرحلات: بيعرض التطبيق جوه شاشة خاصة بيه من غير أي متصفح */
+public class MainActivity extends Activity {
+    static final String HOST = "menyet-elnasr.web.app";
+    static final String HOME = "https://" + HOST + "/?src=apk";
+    static final String CH = "trips";
+    WebView web;
+    View offline;
+    ValueCallback<Uri[]> fileCb;
+    GeolocationPermissions.Callback geoCb; String geoOrigin;
+    int nid = 1;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel c = new NotificationChannel(CH, "الرحلات والحجوزات", NotificationManager.IMPORTANCE_HIGH);
+            c.enableVibration(true);
+            getSystemService(NotificationManager.class).createNotificationChannel(c);
+        }
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xFF071B21);
+        web = new WebView(this);
+        web.setBackgroundColor(0xFF071B21);
+        root.addView(web);
+        TextView t = new TextView(this);
+        t.setText("مفيش إنترنت 📶\nاتأكد إن النت شغال واضغط هنا عشان تحاول تاني");
+        t.setTextColor(Color.WHITE); t.setTextSize(18); t.setGravity(Gravity.CENTER);
+        t.setBackgroundColor(0xFF071B21); t.setVisibility(View.GONE);
+        t.setOnClickListener(v -> { v.setVisibility(View.GONE); web.reload(); });
+        offline = t; root.addView(t);
+        setContentView(root);
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setGeolocationEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setLoadWithOverviewMode(true);
+        s.setUseWideViewPort(true);
+        s.setSupportZoom(false);
+        s.setUserAgentString(s.getUserAgentString() + " AbuElbanatApp/1");
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
+        web.addJavascriptInterface(new Bridge(), "AndroidApp");
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                Uri u = r.getUrl();
+                String sc = u.getScheme() == null ? "" : u.getScheme();
+                boolean ours = ("https".equals(sc) || "http".equals(sc)) && u.getHost() != null
+                        && (u.getHost().equals(HOST) || u.getHost().endsWith(".firebaseapp.com") || u.getHost().endsWith(".googleapis.com"));
+                if (ours || !r.isForMainFrame()) return false;
+                openOutside(u); return true;
+            }
+            @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+                if (r.isForMainFrame()) offline.setVisibility(View.VISIBLE);
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (fileCb != null) fileCb.onReceiveValue(null);
+                fileCb = cb;
+                try { startActivityForResult(p.createIntent(), 7); } catch (Exception e) { fileCb = null; return false; }
+                return true;
+            }
+            @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
+                if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                    geoCb = cb; geoOrigin = origin;
+                    requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 8);
+                } else cb.invoke(origin, true, true);
+            }
+        });
+        web.setDownloadListener((url, ua, cd, mime, len) -> { if (url.startsWith("http")) openOutside(Uri.parse(url)); });
+
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 9);
+
+        if (b != null) web.restoreState(b); else web.loadUrl(startUrl(getIntent()));
+    }
+
+    String startUrl(Intent i) {
+        Uri d = i == null ? null : i.getData();
+        if (d != null && HOST.equals(d.getHost())) return d.toString();
+        String go = i == null ? null : i.getStringExtra("url");
+        if (go != null && go.startsWith("/")) return "https://" + HOST + go;
+        return HOME;
+    }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if ((i.getData() != null) || i.getStringExtra("url") != null) web.loadUrl(startUrl(i));
+    }
+
+    void openOutside(Uri u) {
+        try {
+            Intent i;
+            if ("intent".equals(u.getScheme())) i = Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME);
+            else i = new Intent(Intent.ACTION_VIEW, u);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) { /* مفيش تطبيق يفتحه */ }
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        if (req == 7 && fileCb != null) {
+            fileCb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
+            fileCb = null;
+        } else super.onActivityResult(req, res, data);
+    }
+
+    @Override public void onRequestPermissionsResult(int req, String[] p, int[] r) {
+        if (req == 8 && geoCb != null) {
+            boolean ok = r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED;
+            geoCb.invoke(geoOrigin, ok, ok); geoCb = null;
+        }
+    }
+
+    @Override public void onBackPressed() {
+        if (web.canGoBack()) web.goBack(); else moveTaskToBack(true);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); web.saveState(o); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); }
+    @Override protected void onPause() { web.onPause(); CookieManager.getInstance().flush(); super.onPause(); }
+
+    /** حاجات الموقع بيطلبها من التطبيق */
+    class Bridge {
+        @JavascriptInterface public boolean isApp() { return true; }
+        @JavascriptInterface public boolean canNotify() {
+            return Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        }
+        @JavascriptInterface public void askNotify() {
+            if (Build.VERSION.SDK_INT >= 33) runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 9));
+        }
+        @JavascriptInterface public void notify(String title, String body, String url) {
+            Intent i = new Intent(MainActivity.this, MainActivity.class);
+            if (url != null && url.startsWith("/")) i.putExtra("url", url);
+            i.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            PendingIntent pi = PendingIntent.getActivity(MainActivity.this, nid, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            Notification.Builder n = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(MainActivity.this, CH) : new Notification.Builder(MainActivity.this);
+            n.setSmallIcon(R.drawable.ic_notification).setContentTitle(title).setContentText(body)
+             .setStyle(new Notification.BigTextStyle().bigText(body)).setAutoCancel(true).setContentIntent(pi);
+            if (Build.VERSION.SDK_INT < 26) n.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
+            try { getSystemService(NotificationManager.class).notify(nid++, n.build()); } catch (Exception e) { }
+        }
+        @JavascriptInterface public void openExternal(String url) { runOnUiThread(() -> openOutside(Uri.parse(url))); }
+    }
+}
