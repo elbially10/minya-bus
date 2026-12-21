@@ -96,7 +96,8 @@ service cloud.firestore {
         || (can('bookings') && only(['taken','seatNames','lastCx']))
         // صلاحية "مسح الرحلات اللي ميعادها عدّى": يشيل الرحلة من القايمة بس
         || (can('clean') && only(['hidden']) && request.resource.data.hidden == true && tripPast(resource.data))
-        || (isDriver() && resource.data.get('driverId', '') == myDrv() && only(['live','cancelled','hidden','endedAt']))
+        || (isDriver() && resource.data.get('driverId', '') == myDrv() && only(['live','cancelled','hidden','endedAt','taken','seatNames'])
+            && (request.resource.data.get('taken', []) == resource.data.get('taken', []) || request.resource.data.get('taken', []).size() == 0))
         || (ok() && only(['taken','seatNames'])
             && request.resource.data.taken.hasAll(resource.data.taken)
             && request.resource.data.taken.size() <= 14)
@@ -127,6 +128,8 @@ service cloud.firestore {
                 || (resource.data.payStatus == 'cash' && request.resource.data.payStatus == 'paid')
                 || (resource.data.payStatus == 'pending' && request.resource.data.payStatus in ['paid','rejected']))
             && (!('payBy' in request.resource.data) || request.resource.data.payBy == resource.data.get('payBy', '') || request.resource.data.payBy == request.auth.uid))
+        // السواق لغى رحلته: الحجوزات اللي فيها تتلغي معاها
+        || (isDriver() && resource.data.driverId == myDrv() && only(['status','cancelledAt','cxBy']) && request.resource.data.status == 'cancelled')
         // صاحب الحجز غيّر اسمه: الاسم الجديد يتكتب في كل حجوزاته (والقديم يتحفظ)
         || (ok() && resource.data.uid == request.auth.uid && only(['name','prevName'])
             && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 40)
@@ -141,7 +144,8 @@ service cloud.firestore {
             && resource.data.payStatus in ['pending','rejected']
             && only(['payRef','payStatus','proof'])
             && request.resource.data.payStatus == 'pending');
-      allow delete: if can('bookings');
+      // السواق يمسح حجوزات رحلاته اللي اتلغت
+      allow delete: if can('bookings') || (isDriver() && resource.data.driverId == myDrv() && resource.data.status == 'cancelled');
     }
 
     // الصور الشخصية: صاحبها يحطها أو يشيلها، والسواق والأدمن يشوفوها
