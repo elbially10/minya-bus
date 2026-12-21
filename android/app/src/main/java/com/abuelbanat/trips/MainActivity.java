@@ -97,8 +97,8 @@ public class MainActivity extends Activity {
 
         // رقم الجهاز عند خدمة إشعارات جوجل: بنبعته للموقع عشان يتحفظ في حساب الشخص
         try {
-            com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken().addOnCompleteListener(t -> {
-                if (t.isSuccessful() && t.getResult() != null) { PushService.save(this, t.getResult()); tellWeb(); }
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
+                if (task.isSuccessful() && task.getResult() != null) { PushService.save(this, task.getResult()); tellWeb(); }
             });
         } catch (Exception e) { }
 
