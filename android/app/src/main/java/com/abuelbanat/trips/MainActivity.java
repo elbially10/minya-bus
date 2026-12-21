@@ -105,6 +105,12 @@ public class MainActivity extends Activity {
         if (b != null) web.restoreState(b); else web.loadUrl(startUrl(getIntent()));
     }
 
+    boolean pendingLive = false;
+    void startLiveNow() {
+        LiveService.listener = l -> runOnUiThread(() -> web.evaluateJavascript("window.onNativeFix&&onNativeFix(" + l.getLatitude() + "," + l.getLongitude() + "," + (l.hasSpeed() ? l.getSpeed() : "null") + "," + (l.hasBearing() ? l.getBearing() : "null") + ")", null));
+        LiveService.start(this);
+    }
+
     void tellWeb() { runOnUiThread(() -> web.evaluateJavascript("window.onFcmToken&&onFcmToken()", null)); }
 
     String startUrl(Intent i) {
@@ -138,6 +144,12 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int req, String[] p, int[] r) {
+        if (req == 10) {
+            boolean ok = r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED;
+            if (ok && pendingLive) startLiveNow();
+            else web.evaluateJavascript("window.onNativeLiveDenied&&onNativeLiveDenied()", null);
+            pendingLive = false; return;
+        }
         if (req == 8 && geoCb != null) {
             boolean ok = r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED;
             geoCb.invoke(geoOrigin, ok, ok); geoCb = null;
@@ -148,9 +160,11 @@ public class MainActivity extends Activity {
         if (web.canGoBack()) web.goBack(); else moveTaskToBack(true);
     }
 
+    @Override protected void onDestroy() { LiveService.listener = null; LiveService.stop(this); super.onDestroy(); }
+
     @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); web.saveState(o); }
     @Override protected void onResume() { super.onResume(); web.onResume(); }
-    @Override protected void onPause() { web.onPause(); CookieManager.getInstance().flush(); super.onPause(); }
+    @Override protected void onPause() { if (LiveService.running == null) web.onPause(); CookieManager.getInstance().flush(); super.onPause(); }
 
     /** حاجات الموقع بيطلبها من التطبيق */
     class Bridge {
@@ -162,6 +176,19 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 33) runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 9));
         }
         @JavascriptInterface public void notify(String title, String body, String url) { PushService.show(MainActivity.this, title, body, url, nid++); }
+        /** تشغيل/إيقاف اللايف لوكيشن في الخلفية */
+        @JavascriptInterface public boolean canLiveBg() { return true; }
+        @JavascriptInterface public void startLive() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                    pendingLive = true;
+                    requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 10);
+                    return;
+                }
+                startLiveNow();
+            });
+        }
+        @JavascriptInterface public void stopLive() { runOnUiThread(() -> { LiveService.listener = null; LiveService.stop(MainActivity.this); }); }
         @JavascriptInterface public String getFcmToken() { return PushService.token(MainActivity.this); }
         @JavascriptInterface public void openExternal(String url) { runOnUiThread(() -> openOutside(Uri.parse(url))); }
     }

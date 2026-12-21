@@ -908,8 +908,9 @@ function liveBits(){
 
 /* ========= اللايف لوكيشن للسواق ========= */
 // بيشتغل لوحده أول ما العربية تتحرك في ميعاد رحلة، وفي تطبيق أندرويد بيفضل شغال والتطبيق في الخلفية
-const NATIVE=!!window.Capacitor?.isNativePlatform?.();
-const BG=NATIVE?window.Capacitor.registerPlugin?.('BackgroundGeolocation'):null;
+const APPBG=(()=>{try{return !!(window.AndroidApp&&AndroidApp.canLiveBg&&AndroidApp.canLiveBg())}catch(e){return false}})();
+const NATIVE=!!window.Capacitor?.isNativePlatform?.()||APPBG;
+const BG=window.Capacitor?.isNativePlatform?.()?window.Capacitor.registerPlugin?.('BackgroundGeolocation'):null;
 const trk={stop:null,id:null,origin:null,path:[],last:0,prev:null,wl:null,simGo:false};
 const autoOn=()=>{try{return localStorage.getItem('mb-auto')!=='0'}catch(e){return true}};
 const setAuto=v=>{try{localStorage.setItem('mb-auto',v?'1':'0')}catch(e){}};
@@ -921,6 +922,8 @@ function geoWatch(cb){
   if(DEMO){let k=0,tid=null;const iv=setInterval(()=>{const t=trk.id?allTrips().find(x=>x.id===trk.id):curTrip();if(!t)return;if(t.id!==tid){tid=t.id;k=0}
       const P=pathFor(t.dir),moving=trk.id||trk.simGo;if(moving)k=Math.min(P.length-1,k+2);const p=P[k];cb({lat:p[0],lng:p[1],spd:moving?21+Math.random()*4:0,hd:null})},1000);return()=>clearInterval(iv)}
   if(BG){let id=null;BG.addWatcher({backgroundTitle:'اللايف لوكيشن شغال',backgroundMessage:'بنشارك مكان العربية مع الركاب',requestPermissions:true,stale:false,distanceFilter:25},(l,e)=>{if(e){if(e.code==='NOT_AUTHORIZED')toast('فعّل اللوكيشن "طول الوقت" للتطبيق من الإعدادات');return}if(l)cb({lat:l.latitude,lng:l.longitude,spd:l.speed,hd:l.bearing})}).then(x=>id=x);return()=>{if(id)BG.removeWatcher({id})}}
+  /* تطبيق الأندرويد: اللوكيشن بييجي من خدمة جوه التطبيق بتفضل شغالة في الخلفية والشاشة مقفولة */
+  if(APPBG){window.onNativeFix=(lat,lng,spd,hd)=>cb({lat,lng,spd,hd});window.onNativeLiveDenied=()=>toast('فعّل اللوكيشن للتطبيق من الإعدادات');try{AndroidApp.startLive()}catch(e){}return()=>{window.onNativeFix=null;try{AndroidApp.stopLive()}catch(e){}}}
   if(!navigator.geolocation){toast('الموبايل مش بيدعم اللوكيشن');return()=>{}}
   const w=navigator.geolocation.watchPosition(p=>cb({lat:p.coords.latitude,lng:p.coords.longitude,spd:p.coords.speed,hd:p.coords.heading}),e=>{if(e.code===1)toast('فعّل اللوكيشن للمتصفح')},{enableHighAccuracy:true,maximumAge:5000});
   return()=>navigator.geolocation.clearWatch(w)}
