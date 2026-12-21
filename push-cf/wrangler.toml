@@ -6,3 +6,4 @@ workers_dev = true
 # ملف التطبيق (APK) وبيانات آخر نسخة، عشان التطبيق يحدّث نفسه
 [assets]
 directory = "./public"
+binding = "ASSETS"

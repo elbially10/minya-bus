@@ -49,6 +49,8 @@ export default {
     const J = (x, st = 200) => new Response(JSON.stringify(x), { status: st, headers: h });
     if (req.method === "OPTIONS") return new Response(null, { headers: h });
     const u = new URL(req.url);
+    // ملف التطبيق وبيانات آخر نسخة: دايمًا من الملفات المرفوعة
+    if (env.ASSETS && (u.pathname === "/abu-elbanat.apk" || u.pathname === "/app.json")) return env.ASSETS.fetch(req);
     if (u.pathname === "/send" && req.method === "POST") {
       try { await verify((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "")); } catch { return J({ error: "auth" }, 401); }
       let b; try { b = await req.json(); } catch { return J({ error: "bad" }, 400); }
