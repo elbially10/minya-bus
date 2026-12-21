@@ -1385,10 +1385,11 @@ async function wpEnc(sub,text){const ua=b64u(sub.keys.p256dh),sec=b64u(sub.keys.
   return ucat(salt,new Uint8Array([0,0,16,0]),new Uint8Array([asPub.length]),asPub,ct)}
 async function vjwt(ep,key){const h=b64e(te.encode(JSON.stringify({typ:'JWT',alg:'ES256'}))),p=b64e(te.encode(JSON.stringify({aud:new URL(ep).origin,exp:Math.floor(Date.now()/1000)+43200,sub:'mailto:admin@minyabus.app'})));
   return `vapid t=${h}.${p}.${b64e(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,te.encode(h+'.'+p)))}, k=${st.brand.vapidPub}`}
-async function sendPush(t,payload){try{if(DEMO||!PUSH||!st.brand?.vapidPub||(!t.uid&&!t.driverId))return;const subs=(await api.getSubs(t)).slice(-20);if(!subs.length)return;
+async function sendPush(t,payload){try{if(DEMO||!PUSH||(!t.uid&&!t.driverId))return;const all=(await api.getSubs(t)),apps=[...new Set(all.filter(x=>x&&x.fcm).map(x=>x.fcm))].slice(-10),subs=all.filter(x=>x&&x.endpoint).slice(-20);if(!subs.length&&!apps.length)return;
+  const fm=apps.map(f=>({fcm:f,data:payload}));if(!subs.length||!st.brand?.vapidPub){const tok=await api.idToken();if(tok&&fm.length)await fetch(PUSH+'/send',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({msgs:fm})});return}
   if(!sendPush.k){const j=await api.getVapid();if(!j)return;sendPush.k=await crypto.subtle.importKey('jwk',j,{name:'ECDSA',namedCurve:'P-256'},false,['sign'])}
   const txt=JSON.stringify(payload).slice(0,2500),msgs=await Promise.all(subs.map(async x=>({endpoint:x.endpoint,auth:await vjwt(x.endpoint,sendPush.k),body:b64e(await wpEnc(x,txt))})));
-  const tok=await api.idToken();if(!tok)return;await fetch(PUSH+'/send',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({msgs})})}catch(e){console.warn('send push',e)}}
+  const tok=await api.idToken();if(!tok)return;await fetch(PUSH+'/send',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({msgs:[...msgs,...fm]})})}catch(e){console.warn('send push',e)}}
 
 /* أول ما أي حد يفتح التطبيق: نطلب منه يفعّل الإشعارات (عشان توصله حتى والتطبيق مقفول) */
 function askNotif(){if(window.AndroidApp){try{if(!DEMO&&!AndroidApp.canNotify())AndroidApp.askNotify()}catch(e){}return}if(DEMO||!st.me||st.needPhoto||st.me.status!=='approved'||!$('ov').classList.contains('hide'))return;
@@ -1403,7 +1404,10 @@ function askNotif(){if(window.AndroidApp){try{if(!DEMO&&!AndroidApp.canNotify())
         if(r==='granted'){await pushSub();toast('الإشعارات اشتغلت ✓');note('الإشعارات شغالة ✓','كده هيوصلك كل جديد حتى والتطبيق مقفول.','ntf-ok')}else if(r==='denied')setTimeout(askNotif,400);render()}});return}
   if(P==='denied'){const k='mb-nden-'+today();if(localStorage.getItem(k))return;try{localStorage.setItem(k,1)}catch(e){}
     open(`<h2>🔕 الإشعارات مقفولة</h2><p>كده مش هيوصلك ${st.me.role==='passenger'?'إن العربية وصلت':'الحجوزات الجديدة'}. افتحها كده:</p><ol style="line-height:2;padding-inline-start:20px"><li>دوس على القفل 🔒 جنب عنوان الموقع فوق (أو ⋮ ← معلومات التطبيق لو مثبّت)</li><li>اختار <b>الأذونات / Permissions</b> ← <b>الإشعارات</b></li><li>خليها <b>سماح / Allow</b>، وبعدين افتح التطبيق تاني</li></ol><p class="mut">ولو موبايلك شاومي أو أوبو أو ريلمي: من الإعدادات خلّي «توفير البطارية» لكروم (أو للتطبيق) <b>بدون قيود</b> عشان الإشعارات توصل والتطبيق مقفول.</p><button class="pri w" id="nfOk">تمام</button>`,()=>$('nfOk').onclick=close)}}
-async function pushSub(){try{if(DEMO||!PUSH||!st.me||!('PushManager' in window)||Notification.permission!=='granted')return;const VAPID=await vapidKey();if(!VAPID)return;
+async function fcmSub(){try{if(DEMO||!window.AndroidApp||!st.me)return;const f=AndroidApp.getFcmToken();if(!f)return;const dv=st.me.driverId||'',k='mb-fcm-'+st.me.uid+dv;if(localStorage.getItem(k)===f)return;
+  await api.savePush(st.me.uid,{fcm:f},dv);localStorage.setItem(k,f)}catch(e){console.warn('fcm',e)}}
+window.onFcmToken=()=>fcmSub();
+async function pushSub(){if(window.AndroidApp)return fcmSub();try{if(DEMO||!PUSH||!st.me||!('PushManager' in window)||Notification.permission!=='granted')return;const VAPID=await vapidKey();if(!VAPID)return;
   const reg=await navigator.serviceWorker.ready;let sb=await reg.pushManager.getSubscription();
   if(!sb)sb=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});
   const j=sb.toJSON(),dv=st.me.driverId||'',k='mb-push-'+st.me.uid+dv;if(localStorage.getItem(k)===j.endpoint)return;

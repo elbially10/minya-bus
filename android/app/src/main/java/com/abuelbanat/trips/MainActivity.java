@@ -95,8 +95,17 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 9);
 
+        // رقم الجهاز عند خدمة إشعارات جوجل: بنبعته للموقع عشان يتحفظ في حساب الشخص
+        try {
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken().addOnCompleteListener(t -> {
+                if (t.isSuccessful() && t.getResult() != null) { PushService.save(this, t.getResult()); tellWeb(); }
+            });
+        } catch (Exception e) { }
+
         if (b != null) web.restoreState(b); else web.loadUrl(startUrl(getIntent()));
     }
+
+    void tellWeb() { runOnUiThread(() -> web.evaluateJavascript("window.onFcmToken&&onFcmToken()", null)); }
 
     String startUrl(Intent i) {
         Uri d = i == null ? null : i.getData();
@@ -152,17 +161,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void askNotify() {
             if (Build.VERSION.SDK_INT >= 33) runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 9));
         }
-        @JavascriptInterface public void notify(String title, String body, String url) {
-            Intent i = new Intent(MainActivity.this, MainActivity.class);
-            if (url != null && url.startsWith("/")) i.putExtra("url", url);
-            i.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            PendingIntent pi = PendingIntent.getActivity(MainActivity.this, nid, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            Notification.Builder n = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(MainActivity.this, CH) : new Notification.Builder(MainActivity.this);
-            n.setSmallIcon(R.drawable.ic_notification).setContentTitle(title).setContentText(body)
-             .setStyle(new Notification.BigTextStyle().bigText(body)).setAutoCancel(true).setContentIntent(pi);
-            if (Build.VERSION.SDK_INT < 26) n.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
-            try { getSystemService(NotificationManager.class).notify(nid++, n.build()); } catch (Exception e) { }
-        }
+        @JavascriptInterface public void notify(String title, String body, String url) { PushService.show(MainActivity.this, title, body, url, nid++); }
+        @JavascriptInterface public String getFcmToken() { return PushService.token(MainActivity.this); }
         @JavascriptInterface public void openExternal(String url) { runOnUiThread(() -> openOutside(Uri.parse(url))); }
     }
 }

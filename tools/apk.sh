@@ -31,6 +31,15 @@ L=$ROOT/public/icons/icon-512.png; R=android/app/src/main/res
 mk(){ printf '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512"><image width="512" height="512" xlink:href="data:image/png;base64,%s"/></svg>' "$(base64 -w0 "$1")" > /tmp/ic.svg; rsvg-convert -w $2 -h $2 /tmp/ic.svg -o "$3"; }
 for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do mkdir -p $R/mipmap-${d%%:*}; mk $L ${d##*:} $R/mipmap-${d%%:*}/ic_launcher.png; done
 mk $L 288 $R/drawable/splash.png
+# ربط التطبيق بمشروع فايربيز (مرة واحدة) عشان إشعارات جوجل
+G=android/app/google-services.json
+if [ ! -s $G ]; then
+  AID=$(firebase apps:list ANDROID --project menyet-elnasr 2>/dev/null | grep -o '1:[0-9]*:android:[0-9a-f]*' | head -1)
+  if [ -z "$AID" ]; then firebase apps:create ANDROID "Abu Elbanat App" --package-name com.abuelbanat.trips --project menyet-elnasr --non-interactive >/dev/null
+    AID=$(firebase apps:list ANDROID --project menyet-elnasr | grep -o '1:[0-9]*:android:[0-9a-f]*' | head -1); fi
+  firebase apps:sdkconfig ANDROID "$AID" --project menyet-elnasr --out $G >/dev/null 2>&1 || firebase apps:sdkconfig ANDROID "$AID" --project menyet-elnasr | sed -n '/^{/,/^}/p' > $G
+  echo ">> التطبيق اتربط بفايربيز: $AID"
+fi
 VC=$(date +%s); VC=$(( (VC - 1790000000) / 60 ))
 cd android
 MB_KS=$K/key.jks MB_KP="$(cat $K/pass)" MB_VC=$VC MB_VN="1.$VC" gradle -q assembleRelease --no-daemon
