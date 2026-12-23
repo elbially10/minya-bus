@@ -1,9 +1,15 @@
 // Service worker: الصفحة بتتجاب من السيرفر الأول (علشان التعديلات تظهر على طول)،
 // ولو مفيش نت بيفتح آخر نسخة محفوظة.
-const C='mb-v5';
+const C='mb-v6';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/img/am3-192.png'])).catch(()=>{}));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!=='mb-lib').map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);
+  // مشاركة إيصال التحويل من إنستاباي أو المحفظة: بنحفظ الصورة والكلام ونفتح التطبيق
+  if(r.method==='POST'&&u.origin===location.origin&&u.pathname==='/share-target'){
+    e.respondWith((async()=>{try{const f=await r.formData(),img=f.get('img'),c=await caches.open('mb-share');
+      if(img&&img.size)await c.put('/shared-img',new Response(img,{headers:{'content-type':img.type||'image/jpeg'}}));
+      const t=[f.get('title'),f.get('text')].filter(Boolean).join(' ');if(t)await c.put('/shared-text',new Response(t));}catch(x){}
+      return Response.redirect('/?shared=1',303)})());return}
   if(r.method!=='GET')return;
   // مكتبات ثابتة من بره (Firebase والخريطة والخطوط): من الموبايل على طول بدل ما تتحمّل كل مرة
   if(u.origin!==location.origin){if(/^(www\.gstatic\.com|cdnjs\.cloudflare\.com|fonts\.gstatic\.com|fonts\.googleapis\.com)$/.test(u.hostname)&&!u.pathname.includes('/recaptcha'))

@@ -698,7 +698,7 @@ async function enter(me){
   $('hello').textContent=me?('أهلاً '+me.name+(me.role!=='passenger'?' · '+roleLabel(me):'')):'منية النصر ⇄ موقف السلام';
   $('scene').classList.toggle('sm',!!me&&me.status==='approved');
   if(!me){st.view='auth';st.authTab='login';return render()}
-  offs.push(api.watchMe(me.uid,u=>{if(u&&sig(u)!==sig(st.me)){toast('صلاحياتك اتغيرت');enter(u)}}));setTimeout(()=>{initVapid();pushSub();askNotif()},1500);
+  offs.push(api.watchMe(me.uid,u=>{if(u&&sig(u)!==sig(st.me)){toast('صلاحياتك اتغيرت');enter(u)}}));setTimeout(()=>{initVapid();pushSub();askNotif();useShared();try{if(window.AndroidApp&&AndroidApp.getSharedText)onSharedImage()}catch(e){}},1500);
   st.needPhoto=0;if(me.role!=='super'&&!DEMO_SKIP_PHOTO){let p='';try{p=await getAvC(me.uid)}catch(e){}if(st.me!==me)return;if(!p){st.needPhoto=1;st.home='me';st.view='me';return render()}}
   if(me.status!=='approved'){st.view='pending';return render()}
   offs.push(api.watchTrips(onTrips),api.watchSchedules(s=>{st.scheds=s;soft()}),api.watchPoints(p=>{st.points=p;soft()}),api.watchSettings(s=>{st.set=s;soft()}),api.watchDrivers(d=>{st.drivers=d;soft()}));
@@ -802,10 +802,10 @@ AFTER.book=()=>{
 /* ========= الشيت والدفع ========= */
 function shPush(){if(HS.pb){clearTimeout(HS.pb);HS.pb=0;HS.sh=1;return}if(!HS.sh){HS.sh=1;try{history.pushState({...(HS.cur||{}),sh:1},'')}catch(e){}}}
 function open(html,after){if($('ov').classList.contains('hide'))shPush();$('sheet').innerHTML='<button class="x ghost" id="xx" aria-label="قفل">✕</button>'+html;$('ov').classList.remove('hide');$('xx').onclick=close;after&&after();fillAv()}
-function close(){$('ov').classList.add('hide');$('sheet').innerHTML='';if(HS.sh){HS.sh=0;HS.pb=setTimeout(()=>{HS.pb=0;HS.skip=1;history.back()},80)}}
+function close(){window._ckShared=window._rxShared=null;$('ov').classList.add('hide');$('sheet').innerHTML='';if(HS.sh){HS.sh=0;HS.pb=setTimeout(()=>{HS.pb=0;HS.skip=1;history.back()},80)}}
 $('ov').onclick=e=>{if(e.target===$('ov'))close()};
 function checkout(){
-  const t=allTrips().find(x=>x.id===st.cur);if(!t)return;st.pick=null;let proof='';const s=st.set,pts=ptsFor(t.dir);
+  const t=allTrips().find(x=>x.id===st.cur);if(!t)return;st.pick=null;let proof='',ckRef='';const s=st.set,pts=ptsFor(t.dir);
   if(!pts.find(p=>p.id===st.ptSel))st.ptSel='';
   const pt=()=>pts.find(p=>p.id===st.ptSel),each=()=>pt()?+pt().price:+t.price,need=()=>pts.length&&!pt(),tot=()=>need()?0:st.whole?(pt()?carP(pt(),t):+t.price*capOf(t)):st.sel.length*each();
   const draw=()=>{const ep=st.pay!=='cash'&&!need(),val=st.pay==='instapay'?s.instapay:s.wallet;
@@ -818,6 +818,9 @@ function checkout(){
     $('cf').textContent=need()?'اختار هتركب منين الأول':`احجز · ${tot()} ج`;$('cf').disabled=!!need();
     document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const r=$('ref')?.value;st.pay=b.dataset.p;draw();if(r&&$('ref'))$('ref').value=r});
     const pf=$('prf');if(pf)pf.onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=$('ref')?.value;proof=await proofJpg(f);draw();if(r&&$('ref'))$('ref').value=r}catch(x){toast('الصورة دي مش شغالة')}};
+    window._ckShared=sh=>{const r=$('ref')?.value;if(st.pay==='cash')st.pay=/wallet|محفظ|cash|كاش|vodafone|فودافون|orange|etisalat|we /i.test(sh.text||'')?'wallet':'instapay';proof=sh.img||proof;ckRef=sh.ref||ckRef;draw();if($('ref'))$('ref').value=sh.ref||r||'';toast(need()?'صورة التحويل جاهزة ✓ اختار هتركب منين':'صورة التحويل اتحطت ✓')};
+    if(st.shared){const sh=st.shared;st.shared=null;setTimeout(()=>window._ckShared&&window._ckShared(sh),60)}
+    if(ckRef&&$('ref')&&!$('ref').value)$('ref').value=ckRef;
     const px=$('prfX');if(px)px.onclick=()=>{const r=$('ref')?.value;proof='';draw();if(r&&$('ref'))$('ref').value=r};
     document.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>{navigator.clipboard?.writeText(b.dataset.cp).then(()=>toast('اتنسخ ✓'),()=>toast(b.dataset.cp))})};
   open(`<h2>أكّد حجزك</h2><p class="mut">${DIR[t.dir]} · ${dayName(t.date)} · الساعة ${T12(t.time)}<br>${st.whole?'🚐 العربية كلها ('+st.sel.length+' كرسي)':'كراسي '+st.sel.join('، ')}</p>
@@ -849,10 +852,32 @@ function checkout(){
 /* ========= الإيصال ========= */
 const PS={cash:['كاش عند الركوب','y'],pending:['مستني تأكيد السواق','o'],paid:['مدفوع','g'],rejected:['الدفع مرفوض','r']};
 const chipP=b=>b.status==='cancelled'?'<span class="chip r">ملغي</span>':`<span class="chip ${PS[b.payStatus]?.[1]||''}">${PS[b.payStatus]?.[0]||''}</span>`;
+/* ===== إيصال التحويل اللي اتشارك من إنستاباي أو المحفظة ===== */
+const refFrom=t=>{const m=latD(t||'').match(/\d{6,20}/g);return m?m.sort((a,b)=>b.length-a.length)[0]:''};
+async function gotShared(blob,text){let img='';try{if(blob&&blob.size)img=await proofJpg(blob)}catch(e){toast('الصورة دي مش شغالة')}
+  if(!img&&!text)return;st.shared={img,text:text||'',ref:refFrom(text)};useShared()}
+function useShared(){const sh=st.shared;if(!sh||!st.me||st.needPhoto)return;
+  if(window._ckShared){st.shared=null;window._ckShared(sh);return}
+  if(window._rxShared){st.shared=null;window._rxShared(sh);return}
+  const bs=(st.mine||[]).filter(b=>b.status==='active'&&b.pay!=='cash'&&['pending','rejected'].includes(b.payStatus)&&!bkDone(b));
+  if(!bs.length){toast('صورة التحويل جاهزة ✓ احجز كرسيك وهتلاقيها في خانة صورة التحويل');if(st.view!=='book'&&okV('book'))go('book');return}
+  open(`<h2>📷 إيصال التحويل</h2>${sh.img?`<img src="${sh.img}" alt="صورة التحويل" style="display:block;max-width:100%;max-height:38vh;margin:6px auto 10px;border-radius:14px;border:1px solid var(--line)">`:''}${sh.ref?`<p>رقم العملية: <b class="ltr">${esc(sh.ref)}</b></p>`:''}
+    <p class="mut">الإيصال ده بتاع أنهي حجز؟</p>${bs.map(b=>{const t=b.trip||allTrips().find(x=>x.id===b.tripId)||{};return `<button class="pri w" data-shb="${esc(b.id)}" style="margin-top:8px">ابعته لحجز ${T12(t.time||b.time)} ${t.date?dayName(t.date):''} · ${+b.total||0} ج</button>`}).join('')}
+    <button class="ghost w" id="shN" style="margin-top:8px">مش لحجز موجود، هحجز جديد</button>`,()=>{
+    $('shN').onclick=()=>{close();toast('احجز وهتلاقي الصورة في خانة صورة التحويل');st.shared=sh;if(okV('book'))go('book')};st.shared=null;
+    document.querySelectorAll('[data-shb]').forEach(x=>x.onclick=async()=>{const b=bs.find(y=>y.id===x.dataset.shb);x.disabled=true;
+      try{if(sh.img)await api.setProof(b.id,{p:sh.img,uid:st.me.uid,driverId:b.driverId||''});await api.updateBooking(b.id,{payRef:sh.ref||b.payRef||'',payStatus:'pending',...(sh.img?{proof:true}:{})});close();toast('الإيصال اتبعت للسواق ✓');
+        sendPush({driverId:b.driverId},{title:'💰 إيصال تحويل وصل',body:(b.name||'راكب')+' بعت إيصال التحويل ('+(+b.total||0)+' ج'+(sh.ref?' · رقم العملية '+sh.ref:'')+'). اتأكد منه ودوس تأكيد.',tag:'rp-'+b.id,url:'/?go=d_home',vib:1})}catch(e){x.disabled=false;toast(msg(e))}})})}
+/* من تطبيق الأندرويد */
+window.onSharedImage=async()=>{try{const d=AndroidApp.getShared(),t=AndroidApp.getSharedText();const bl=d?await (await fetch(d)).blob():null;gotShared(bl,t)}catch(e){}};
+/* من التطبيق المتثبّت على الموبايل (مشاركة → أبو البنات) */
+(async()=>{try{if(new URLSearchParams(location.search).get('shared')!=='1')return;history.replaceState(history.state,'',location.pathname);const c=await caches.open('mb-share'),im=await c.match('/shared-img'),tx=await c.match('/shared-text');
+  const bl=im?await im.blob():null,t=tx?await tx.text():'';await c.delete('/shared-img');await c.delete('/shared-text');const go2=()=>st.me?gotShared(bl,t):setTimeout(go2,700);go2()}catch(e){}})();
 function receipt(b){
   if(b.payStatus==='rejected'){open(`<h2>الدفع اترفض</h2><p class="mut">السواق مالقاش التحويل. اتأكد من رقم العملية وابعته تاني.</p>
     <label for="nref">رقم العملية</label><input id="nref" class="ltr" value="${esc(b.payRef)}"><label class="pbtn" for="nprf" style="justify-content:center;width:100%;margin-top:10px">📷 ارفع صورة التحويل</label><input type="file" id="nprf" accept="image/*" class="hide"><p class="mut" id="nprfT"></p><button class="pri w" id="sref" style="margin-top:12px">ابعت تاني</button>`,()=>{let np='';
     $('nprf').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{np=await proofJpg(f);$('nprfT').textContent='صورة التحويل جاهزة ✓'}catch(x){toast('الصورة دي مش شغالة')}};
+    window._rxShared=sh=>{if(sh.img){np=sh.img;$('nprfT').textContent='صورة التحويل جاهزة ✓'}if(sh.ref)$('nref').value=sh.ref};
     $('sref').onclick=async()=>{const r=$('nref').value.trim();if(r.length<4&&!np)return toast('اكتب رقم العملية أو ارفع صورة التحويل');try{if(np)await api.setProof(b.id,{p:np,uid:st.me.uid,driverId:b.driverId||''});await api.updateBooking(b.id,{payRef:r,payStatus:'pending',...(np?{proof:true}:{})});toast('اتبعت ✓');close();sendPush({driverId:b.driverId},{title:'💰 تحويل اتبعت تاني',body:(b.name||'راكب')+' بعت التحويل تاني ('+(+b.total||0)+' ج '+(PAY[b.pay]||'')+(r?' · رقم العملية '+r:'')+'). اتأكد منه ودوس تأكيد.',tag:'rp-'+b.id,url:'/?go=d_home',vib:1})}catch(x){toast(msg(x))}}});return}
   const paid=b.payStatus==='paid',pend=b.payStatus==='pending',d=drvOf(b.driverId);
   open(`<div class="rc" id="rc"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><h3>إيصال حجز ميكروباص</h3><div style="font-size:13px;color:#6b7a7c">${DIR[b.trip?.dir]||''}</div></div>${plate(d)}</div>

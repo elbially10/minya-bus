@@ -102,6 +102,7 @@ public class MainActivity extends Activity {
             });
         } catch (Exception e) { }
 
+        takeShare(getIntent());
         if (b != null) web.restoreState(b); else web.loadUrl(startUrl(getIntent()));
         PushService.channels(this);
         Updater.check(this);
@@ -115,6 +116,35 @@ public class MainActivity extends Activity {
 
     void tellWeb() { runOnUiThread(() -> web.evaluateJavascript("window.onFcmToken&&onFcmToken()", null)); }
 
+    /** صورة أو كلام اتشارك للتطبيق (إيصال إنستاباي أو المحفظة) */
+    String sharedImg = "", sharedText = "";
+    boolean takeShare(Intent i) {
+        if (i == null || !Intent.ACTION_SEND.equals(i.getAction())) return false;
+        String t = i.getStringExtra(Intent.EXTRA_TEXT), sub = i.getStringExtra(Intent.EXTRA_SUBJECT);
+        sharedText = ((sub == null ? "" : sub + " ") + (t == null ? "" : t)).trim();
+        sharedImg = "";
+        Uri u = i.getParcelableExtra(Intent.EXTRA_STREAM);
+        if (u != null) {
+            try {
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                try (java.io.InputStream in = getContentResolver().openInputStream(u)) { android.graphics.BitmapFactory.decodeStream(in, null, o); }
+                int s = 1; while (Math.max(o.outWidth, o.outHeight) / s > 2000) s *= 2;
+                o = new android.graphics.BitmapFactory.Options(); o.inSampleSize = s;
+                android.graphics.Bitmap bm;
+                try (java.io.InputStream in = getContentResolver().openInputStream(u)) { bm = android.graphics.BitmapFactory.decodeStream(in, null, o); }
+                if (bm != null) {
+                    java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                    bm.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, bo);
+                    sharedImg = "data:image/jpeg;base64," + android.util.Base64.encodeToString(bo.toByteArray(), android.util.Base64.NO_WRAP);
+                }
+            } catch (Exception e) { }
+        }
+        if (sharedImg.isEmpty() && sharedText.isEmpty()) return false;
+        if (web != null) runOnUiThread(() -> web.evaluateJavascript("window.onSharedImage&&onSharedImage()", null));
+        return true;
+    }
+
     String startUrl(Intent i) {
         Uri d = i == null ? null : i.getData();
         if (d != null && HOST.equals(d.getHost())) return d.toString();
@@ -125,6 +155,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
+        if (takeShare(i)) return;
         if ((i.getData() != null) || i.getStringExtra("url") != null) web.loadUrl(startUrl(i));
     }
 
@@ -203,6 +234,8 @@ public class MainActivity extends Activity {
                 } catch (Exception e) { }
             });
         }
+        @JavascriptInterface public String getShared() { String x = sharedImg; sharedImg = ""; return x; }
+        @JavascriptInterface public String getSharedText() { String x = sharedText; sharedText = ""; return x; }
         @JavascriptInterface public String getFcmToken() { return PushService.token(MainActivity.this); }
         @JavascriptInterface public void openExternal(String url) { runOnUiThread(() -> openOutside(Uri.parse(url))); }
     }
