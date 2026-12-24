@@ -697,7 +697,7 @@ async function enter(me){
   $('outBtn').classList.add('hide');$('meBtn').classList.add('hide');if(me){const a=$('meAv');a.dataset.av=me.uid;a.dataset.done='';a.textContent=ini(me.name);a.classList.remove('has');a.style.backgroundImage='';fillAv()}
   $('hello').textContent=me?('أهلاً '+me.name+(me.role!=='passenger'?' · '+roleLabel(me):'')):'منية النصر ⇄ موقف السلام';
   $('scene').classList.toggle('sm',!!me&&me.status==='approved');
-  if(!me){st.view='auth';st.authTab='login';return render()}
+  if(!me){st.view='auth';st.authTab='login';render();setTimeout(openTk,400);return}
   offs.push(api.watchMe(me.uid,u=>{if(u&&sig(u)!==sig(st.me)){toast('صلاحياتك اتغيرت');enter(u)}}));setTimeout(()=>{initVapid();pushSub();askNotif();useShared();try{if(window.AndroidApp&&AndroidApp.getSharedText)onSharedImage()}catch(e){}},1500);
   st.needPhoto=0;if(me.role!=='super'&&!DEMO_SKIP_PHOTO){let p='';try{p=await getAvC(me.uid)}catch(e){}if(st.me!==me)return;if(!p){st.needPhoto=1;st.home='me';st.view='me';return render()}}
   if(me.status!=='approved'){st.view='pending';return render()}
@@ -715,7 +715,7 @@ async function enter(me){
   else{offs.push(api.watchMine(me.uid,b=>{st.mine=b;soft();checkArrivals();cxWatch()}));st.view='book'}
   st.home=st.view;const g=new URLSearchParams(location.search).get('go');if(g&&okV(g)){st.view=g;history.replaceState(null,'',location.pathname)}
   hReset();
-  render()}
+  render();setTimeout(openTk,700)}
 async function doOut(){stopLive(true);st.authBusy=1;await api.logout();enter(null);st.authBusy=0}
 $('outBtn').onclick=()=>open(`<h2>🚪 متأكد إنك عاوز تخرج؟</h2><p class="mut">هتحتاج رقمك والباسورد عشان تدخل تاني.${trk.id?' واللايف لوكيشن هيقف.':''}</p><button class="red w" id="outY">أيوه، اخرج</button><button class="ghost w" id="outN" style="margin-top:8px">لا، خليني</button>`,()=>{$('outN').onclick=close;$('outY').onclick=()=>{close();doOut()}});
 
@@ -802,7 +802,7 @@ AFTER.book=()=>{
 /* ========= الشيت والدفع ========= */
 function shPush(){if(HS.pb){clearTimeout(HS.pb);HS.pb=0;HS.sh=1;return}if(!HS.sh){HS.sh=1;try{history.pushState({...(HS.cur||{}),sh:1},'')}catch(e){}}}
 function open(html,after){if($('ov').classList.contains('hide'))shPush();$('sheet').innerHTML='<button class="x ghost" id="xx" aria-label="قفل">✕</button>'+html;$('ov').classList.remove('hide');$('xx').onclick=close;after&&after();fillAv()}
-function close(){window._ckShared=window._rxShared=null;$('ov').classList.add('hide');$('sheet').innerHTML='';if(HS.sh){HS.sh=0;HS.pb=setTimeout(()=>{HS.pb=0;HS.skip=1;history.back()},80)}}
+function close(){window._ckShared=window._rxShared=null;if(window._scanStop){try{window._scanStop()}catch(e){}window._scanStop=null}$('ov').classList.add('hide');$('sheet').innerHTML='';if(HS.sh){HS.sh=0;HS.pb=setTimeout(()=>{HS.pb=0;HS.skip=1;history.back()},80)}}
 $('ov').onclick=e=>{if(e.target===$('ov'))close()};
 function checkout(){
   const t=allTrips().find(x=>x.id===st.cur);if(!t)return;st.pick=null;let proof='',ckRef='';const s=st.set,pts=ptsFor(t.dir);
@@ -873,6 +873,29 @@ window.onSharedImage=async()=>{try{const d=AndroidApp.getShared(),t=AndroidApp.g
 /* من التطبيق المتثبّت على الموبايل (مشاركة → أبو البنات) */
 (async()=>{try{if(new URLSearchParams(location.search).get('shared')!=='1')return;history.replaceState(history.state,'',location.pathname);const c=await caches.open('mb-share'),im=await c.match('/shared-img'),tx=await c.match('/shared-text');
   const bl=im?await im.blob():null,t=tx?await tx.text():'';await c.delete('/shared-img');await c.delete('/shared-text');const go2=()=>st.me?gotShared(bl,t):setTimeout(go2,700);go2()}catch(e){}})();
+/* لينك التذكرة (اللي جوه الـ QR): يفتح الحجز على طول */
+const TKURL='https://menyet-elnasr.web.app/?t=';
+(()=>{try{const q=new URLSearchParams(location.search).get('t');if(q&&/^[A-Za-z0-9]{6}$/.test(q)){sessionStorage.setItem('mb-tk',q.toUpperCase());const u=new URL(location.href);u.searchParams.delete('t');history.replaceState(history.state,'',u.pathname+u.search)}}catch(e){}})();
+function tkCode(x){x=String(x||'').trim();const m=x.match(/[?&]t=([A-Za-z0-9]{6})\b/)||x.match(/^MB:([A-Za-z0-9]{6})$/i)||x.match(/^([A-Za-z0-9]{6})$/);return m?m[1].toUpperCase():''}
+async function openTk(){let c='';try{c=sessionStorage.getItem('mb-tk')||''}catch(e){}if(!c)return;
+  if(!st.me){toast('سجّل دخول الأول وهيفتحلك الحجز على طول');return}if(st.needPhoto||st.me.status!=='approved')return;
+  try{sessionStorage.removeItem('mb-tk')}catch(e){}
+  const staffV=st.me.role==='driver'||hasDrv()||(isStaff()&&can('bookings'));
+  for(let i=0;i<12;i++){const b=(st.mine||[]).find(x=>x.code===c);if(b){if(st.view!=='tickets')go('tickets');setTimeout(()=>receipt(b),250);return}if(staffV&&i>=2)break;await new Promise(k=>setTimeout(k,500))}
+  if(staffV){close();go('a_ver');setTimeout(()=>{const v=$('vc'),f=$('vf');if(v&&f){v.value=c;f.requestSubmit()}},120);return}
+  toast('التذكرة دي مش في حسابك. افتحها من حساب صاحبها.')}
+/* سكان الـ QR من جوه التطبيق (للسواق والأدمن) */
+async function scanQR(cb){if(!navigator.mediaDevices?.getUserMedia)return toast('الموبايل ده مش بيسمح بالكاميرا هنا، اكتب الكود بإيدك');
+  open(`<h2>📷 امسح الـ QR اللي في التذكرة</h2><div style="position:relative;border-radius:18px;overflow:hidden;background:#000;aspect-ratio:1"><video id="qv" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover"></video><div style="position:absolute;inset:18%;border:3px solid var(--sand);border-radius:18px;box-shadow:0 0 0 999px rgba(0,0,0,.35)"></div></div><p class="mut" id="qm" style="text-align:center">قرّب الكاميرا من الكود…</p><button class="ghost w" id="qx">إلغاء</button>`,async()=>{
+    $('qx').onclick=close;let stream=null,on=1,iv=0;window._scanStop=()=>{on=0;clearInterval(iv);stream?.getTracks().forEach(t=>t.stop())};
+    try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})}catch(e){close();return toast('اسمح للتطبيق يستخدم الكاميرا وجرّب تاني')}
+    if(!on){stream.getTracks().forEach(t=>t.stop());return}const v=$('qv');v.srcObject=stream;try{await v.play()}catch(e){}
+    let det=null;try{if('BarcodeDetector' in window){const f=await BarcodeDetector.getSupportedFormats();if(f.includes('qr_code'))det=new BarcodeDetector({formats:['qr_code']})}}catch(e){}
+    if(!det&&!window.jsQR){try{await loadJS('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js')}catch(e){}}
+    const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});let busy=0;
+    iv=setInterval(async()=>{if(!on||busy||!v.videoWidth)return;busy=1;try{let txt='';
+      if(det){const r=await det.detect(v);txt=r[0]?.rawValue||''}else if(window.jsQR){const w=480,h=Math.round(v.videoHeight*w/v.videoWidth);cv.width=w;cv.height=h;cx.drawImage(v,0,0,w,h);txt=jsQR(cx.getImageData(0,0,w,h).data,w,h)?.data||''}
+      const c=tkCode(txt);if(c){try{navigator.vibrate?.(80)}catch(e){}close();cb(c)}else if(txt)$('qm').textContent='ده مش QR تذكرة من أبو البنات'}catch(e){}busy=0},250)})}
 function receipt(b){
   if(b.payStatus==='rejected'){open(`<h2>الدفع اترفض</h2><p class="mut">السواق مالقاش التحويل. اتأكد من رقم العملية وابعته تاني.</p>
     <label for="nref">رقم العملية</label><input id="nref" class="ltr" value="${esc(b.payRef)}"><label class="pbtn" for="nprf" style="justify-content:center;width:100%;margin-top:10px">📷 ارفع صورة التحويل</label><input type="file" id="nprf" accept="image/*" class="hide"><p class="mut" id="nprfT"></p><button class="pri w" id="sref" style="margin-top:12px">ابعت تاني</button>`,()=>{let np='';
@@ -881,14 +904,14 @@ function receipt(b){
     $('sref').onclick=async()=>{const r=$('nref').value.trim();if(r.length<4&&!np)return toast('اكتب رقم العملية أو ارفع صورة التحويل');try{if(np)await api.setProof(b.id,{p:np,uid:st.me.uid,driverId:b.driverId||''});await api.updateBooking(b.id,{payRef:r,payStatus:'pending',...(np?{proof:true}:{})});toast('اتبعت ✓');close();sendPush({driverId:b.driverId},{title:'💰 تحويل اتبعت تاني',body:(b.name||'راكب')+' بعت التحويل تاني ('+(+b.total||0)+' ج '+(PAY[b.pay]||'')+(r?' · رقم العملية '+r:'')+'). اتأكد منه ودوس تأكيد.',tag:'rp-'+b.id,url:'/?go=d_home',vib:1})}catch(x){toast(msg(x))}}});return}
   const paid=b.payStatus==='paid',pend=b.payStatus==='pending',d=drvOf(b.driverId);
   open(`<div class="rc" id="rc"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><h3>إيصال حجز ميكروباص</h3><div style="font-size:13px;color:#6b7a7c">${DIR[b.trip?.dir]||''}</div></div>${plate(d)}</div>
-    <div class="qr" id="qr"></div><p class="code ltr">${esc(b.code)}</p>
+    <div class="qr" id="qr"></div><p class="code ltr">${esc(b.code)}</p><p style="text-align:center;font-size:12px;color:#6b7a7c;margin:-4px 0 6px">السواق يعمل سكان للكود ده بكاميرا الموبايل ويفتحله الحجز على طول</p>
     <dl><dt>الاسم</dt><dd>${esc(b.name)}</dd><dt>الموبايل</dt><dd class="ltr">${esc(b.phone)}</dd><dt>اليوم</dt><dd>${esc(b.trip?.date)}</dd><dt>الميعاد</dt><dd>${T12(b.trip?.time)}</dd>
     <dt>الكراسي</dt><dd>${esc((b.seats||[]).join('، '))}</dd>${b.point?`<dt>الركوب من</dt><dd>${esc(b.point.name)}</dd>`:''}${d?`<dt>السواق</dt><dd>${esc(d.name)} · عربية ${esc(d.carNo)}</dd>`:''}<dt>الدفع</dt><dd>${PAY[b.pay]||''}</dd>${b.payRef?`<dt>رقم العملية</dt><dd class="ltr">${esc(b.payRef)}</dd>`:''}${b.proof?'<dt>صورة التحويل</dt><dd>اتبعتت ✓</dd>':''}<dt>المجموع</dt><dd>${esc(b.total)} ج</dd></dl>
     <div class="stamp ${paid?'g':pend?'o':'y'}">${paid?'مدفوع ✓':pend?'⏳ مستني تأكيد الدفع من السواق':'مطلوب '+esc(b.total)+' ج كاش للسواق'}</div>${paid&&b.payByName?`<p style="text-align:center;font-size:12px;color:#6b7a7c;margin:6px 0 0">أكّده ${esc(b.payByName)}</p>`:''}</div>
     <p class="mut" style="text-align:center">${pend?'أول ما السواق يأكد إن التحويل وصل، الإيصال هيتحدّث لوحده ويبقى «مدفوع ✓».':'ورّي الإيصال ده للسواق وانت راكب.'}</p>
     ${DEMO?'':'<button class="ghost w" id="prt">اطبع / احفظ PDF</button>'}`,async()=>{
     const p=$('prt');if(p)p.onclick=()=>window.print();
-    try{if(!window.QRCode)await loadJS('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js');new QRCode($('qr'),{text:'MB:'+b.code,width:300,height:300,colorDark:'#0c2a31',colorLight:'#fbf6ec'})}catch(e){}})}
+    try{if(!window.QRCode)await loadJS('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js');new QRCode($('qr'),{text:TKURL+b.code,width:300,height:300,colorDark:'#0c2a31',colorLight:'#fbf6ec'})}catch(e){}})}
 
 V.tickets=()=>{const l=[...st.mine].sort((a,b)=>ms(b.createdAt)-ms(a.createdAt));
   return `<h2>تذاكري</h2>${notifBtn()}${l.length?'<div class="li">'+l.map((b,i)=>{const d=drvOf(b.driverId);return `<div class="it" style="animation-delay:${i*60}ms"><div class="h"><div><b>${T12(b.trip?.time)} · ${dLabel(b.trip?.date)}</b><div class="mut">${DIR[b.trip?.dir]||''} · كراسي ${esc((b.seats||[]).join('، '))}</div></div>${chipP(b)}</div>
@@ -1425,9 +1448,33 @@ V.me=()=>{const me=st.me;return `${st.needPhoto?`<div class="gl" style="margin-b
     <label for="pW1">الباسورد الجديد</label><input id="pW1" type="password" autocomplete="new-password" minlength="6" required>
     <label for="pW2">اكتب الباسورد الجديد تاني</label><input id="pW2" type="password" autocomplete="new-password" minlength="6" required>
     <p class="mut" id="pWE" style="color:var(--red);min-height:1em;margin:6px 0 0"></p>
-    <button class="pri w" style="margin-top:6px">غيّر الباسورد</button></form>`};
+    <button class="pri w" style="margin-top:6px">غيّر الباسورد</button></form>${st.needPhoto?'':nRel()}`};
+/* الإشعارات توصل حتى والتطبيق مقفول خالص */
+const AA=(f,d)=>{try{return window.AndroidApp&&AndroidApp[f]?AndroidApp[f]():d}catch(e){return d}};
+const tecno=()=>/tecno|infinix|itel|transsion/i.test(AA('maker','')||navigator.userAgent);
+function nRel(){const ok='<b style="color:var(--grn)">✓ تمام</b>',row=(t,r)=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(255,255,255,.08)"><span>${t}</span>${r}</div>`;
+  const kill=`<p class="mut" style="margin:10px 0 0">⚠️ <b>متقفلش التطبيق بالسحب</b> من قايمة التطبيقات المفتوحة، الموبايل ساعتها بيوقفه خالص ومبيوصلش إشعارات.${tecno()?' في تكنو وإنفينكس: افتح قايمة التطبيقات المفتوحة، واسحب كارت التطبيق لتحت (أو دوس عليه ضغطة طويلة) واختار <b>قفل 🔒</b>.':' ولو موبايلك فيه «قفل 🔒» للتطبيق في القايمة دي، اقفله بيه.'}</p>`;
+  const test='<button class="ghost w" id="nTest" type="button" style="margin-top:12px">🧪 ابعتلي إشعار تجربة</button><p class="mut" style="margin:6px 0 0;font-size:12.5px">دوس، واقفل التطبيق خالص. الإشعار هيوصلك بعد حوالي 20 ثانية.</p>';
+  if(window.AndroidApp){const n=AA('canNotify',true),b=AA('batteryOk',true);
+    return `<div class="gl" id="nRel" style="margin-top:14px"><h3 style="margin:0 0 4px;font-size:17px">🔔 الإشعارات والتطبيق مقفول</h3><p class="mut" style="margin:0 0 6px">عشان الإشعارات توصلك على طول حتى والتطبيق مش شغال:</p>
+      ${row('1. الإشعارات',n?ok:'<button class="pri" id="nN" type="button">فعّلها</button>')}
+      ${row('2. البطارية «بدون قيود»',b?ok:'<button class="pri" id="nB" type="button">اسمح</button>')}
+      ${row('3. التشغيل التلقائي','<button class="ghost" id="nA" type="button">افتحه</button>')}
+      <p class="mut" style="margin:4px 0 0;font-size:12.5px">في التشغيل التلقائي فعّل <b>أبو البنات للرحلات</b>. ولو مفتحش، هتفتح صفحة التطبيق: ادخل <b>البطارية</b> واختار <b>بدون قيود / السماح بالنشاط في الخلفية</b>.</p>${kill}${test}</div>`}
+  const nP=window.Notification?Notification.permission:'none';
+  return `<div class="gl" id="nRel" style="margin-top:14px"><h3 style="margin:0 0 4px;font-size:17px">🔔 الإشعارات والموقع مقفول</h3>
+    ${row('1. الإشعارات',nP==='granted'?ok:nP==='default'?'<button class="pri" id="nW" type="button">فعّلها</button>':'<b style="color:var(--red)">مقفولة</b>')}${nP==='denied'?'<p class="mut" style="margin:4px 0 0;font-size:12.5px">افتحها من القفل 🔒 جنب عنوان الموقع ← الأذونات ← الإشعارات ← سماح.</p>':''}
+    <p class="mut" style="margin:8px 0 0">2. ${isIOSd?'على الآيفون لازم تكون مثبّت التطبيق على الشاشة الرئيسية وفاتحه منها.':'من إعدادات الموبايل: <b>التطبيقات ← Chrome ← البطارية ← بدون قيود</b>، عشان كروم يستقبل الإشعارات وهو مقفول.'}</p>
+    ${isIOSd?'':'<p class="mut" style="margin:8px 0 0">💡 الأضمن: نزّل <b>تطبيق الأندرويد</b>، إشعاراته بتوصل أسرع وأضمن.</p><a class="pbtn" style="justify-content:center;width:100%;margin-top:8px;text-decoration:none" href="https://minya-bus.melbialy10911.workers.dev/abu-elbanat.apk">🤖 نزّل تطبيق الأندرويد</a>'}${test}</div>`}
+function bindNRel(){const c=$('nRel');if(!c)return;const re=()=>{const o=$('nRel');if(o){o.outerHTML=nRel();bindNRel()}};
+  const n=$('nN');if(n)n.onclick=()=>{AA('askNotify');setTimeout(re,2500)};
+  const b=$('nB');if(b)b.onclick=()=>{AA('askBattery');nRel.wait=1};
+  const a=$('nA');if(a)a.onclick=()=>{AA('openAutostart');nRel.wait=1};
+  const w=$('nW');if(w)w.onclick=async()=>{try{if(await Notification.requestPermission()==='granted'){await pushSub();toast('الإشعارات اشتغلت ✓')}}catch(e){}re()};
+  const t=$('nTest');if(t)t.onclick=async()=>{if(DEMO)return toast('ده في التجربة بس');t.disabled=true;await pushSub();await sendPush({uid:st.me.uid},{title:'🧪 إشعار تجربة',body:'تمام! الإشعارات بتوصلك حتى والتطبيق مقفول ✓',tag:'test-'+Date.now(),url:'/?go=me'},20);toast('اقفل التطبيق دلوقتي، والإشعار جاي في الطريق');setTimeout(()=>{t.disabled=false},20000)}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&nRel.wait){nRel.wait=0;setTimeout(()=>{const o=$('nRel');if(o){o.outerHTML=nRel();bindNRel()}},600)}});
 function meOut(){if(!$('meOut')){const b=document.createElement('button');b.id='meOut';b.className='w meout';b.textContent='🚪 خروج من الحساب';$('main').appendChild(b)}$('meOut').onclick=()=>$('outBtn').click()}
-AFTER.me=()=>{meOut();const me=st.me;getAvC(me.uid).then(p=>$('pX')?.classList.toggle('hide',!p||st.needPhoto));
+AFTER.me=()=>{meOut();bindNRel();const me=st.me;getAvC(me.uid).then(p=>$('pX')?.classList.toggle('hide',!p||st.needPhoto));
   const setP=async(p,full)=>{try{await api.setAv(p,full);AVC.set(me.uid,Promise.resolve(p));AVF.set(me.uid,Promise.resolve(full||p));document.querySelectorAll('[data-av]').forEach(e=>{if(e.dataset.av===me.uid){e.dataset.done='';e.classList.remove('has');e.style.backgroundImage=''}});fillAv();$('pX')?.classList.toggle('hide',!p);toast(p?'الصورة اتحفظت ✓':'الصورة اتشالت');if(p&&st.needPhoto){st.needPhoto=0;enter(st.me)}else if(!p&&me.role!=='super'){st.needPhoto=1;render()}}catch(x){toast(msg(x))}};
   $('pF').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=await makePhotos(f,cropUI);if(!r){e.target.value='';return}toast('بنحفظ الصورة…');await setP(r.thumb,r.full)}catch(x){toast('الصورة دي مش شغالة، جرّب صورة تانية')}e.target.value=''};
   $('pX').onclick=()=>setP('');
@@ -1439,9 +1486,10 @@ AFTER.me=()=>{meOut();const me=st.me;getAvC(me.uid).then(p=>$('pX')?.classList.t
     try{await api.changePw($('pW0').value,a);$('pW').reset();toast('الباسورد اتغير ✓ — استخدم الجديد من دلوقتي');try{if(window.PasswordCredential)await navigator.credentials.store(new PasswordCredential({id:st.me.phone,password:normPw(a),name:st.me.name}))}catch(e){}}catch(x){E.textContent=/invalid-credential|wrong-password|bad/.test(String(x?.code||x?.message))?'الباسورد القديم غلط':msg(x)}finally{if(btn)btn.disabled=false}}};
 
 /* التحقق */
-V.a_ver=()=>`<h2>اتأكد من إيصال</h2><p class="mut">اكتب الكود اللي في إيصال الراكب.</p>
+V.a_ver=()=>`<h2>اتأكد من إيصال</h2><p class="mut">امسح الـ QR اللي في تذكرة الراكب، أو اكتب الكود.</p>
+  <button class="sand w" type="button" id="vscan" style="min-height:54px;font-size:17px;margin-bottom:12px">📷 امسح الـ QR</button>
   <form class="gl" id="vf"><label for="vc">كود الحجز</label><input id="vc" class="ltr" autocomplete="off" maxlength="6" style="text-transform:uppercase;font:800 26px Alexandria,sans-serif;letter-spacing:6px;text-align:center" required><button class="pri w" style="margin-top:12px">اتأكد</button></form><div id="vr" style="margin-top:12px"></div>`;
-AFTER.a_ver=()=>{$('vf').onsubmit=async e=>{e.preventDefault();const c=$('vc').value.trim().toUpperCase(),r=$('vr');
+AFTER.a_ver=()=>{$('vscan').onclick=()=>scanQR(c=>{$('vc').value=c;$('vf').requestSubmit()});$('vf').onsubmit=async e=>{e.preventDefault();const c=tkCode($('vc').value)||$('vc').value.trim().toUpperCase(),r=$('vr');
   const show=async()=>{const b=await api.findCode(c,can('bookings')?'':st.me.driverId);if(!b){r.innerHTML='<div class="it"><b style="color:var(--red)">مفيش حجز بالكود ده ✕</b></div>';return}
     const i=st.all.findIndex(x=>x.id===b.id);if(i>-1)st.all[i]=b;else st.all.push(b);
     const okP=b.payStatus==='paid',bad=b.status==='cancelled';
@@ -1481,14 +1529,14 @@ async function wpEnc(sub,text){const ua=b64u(sub.keys.p256dh),sec=b64u(sub.keys.
   return ucat(salt,new Uint8Array([0,0,16,0]),new Uint8Array([asPub.length]),asPub,ct)}
 async function vjwt(ep,key){const h=b64e(te.encode(JSON.stringify({typ:'JWT',alg:'ES256'}))),p=b64e(te.encode(JSON.stringify({aud:new URL(ep).origin,exp:Math.floor(Date.now()/1000)+43200,sub:'mailto:admin@minyabus.app'})));
   return `vapid t=${h}.${p}.${b64e(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,te.encode(h+'.'+p)))}, k=${st.brand.vapidPub}`}
-async function sendPush(t,payload){try{if(DEMO||!PUSH||(!t.uid&&!t.driverId))return;const all=(await api.getSubs(t)),apps=[...new Set(all.filter(x=>x&&x.fcm).map(x=>x.fcm))].slice(-10),subs=all.filter(x=>x&&x.endpoint).slice(-20);if(!subs.length&&!apps.length)return;
-  const fm=apps.map(f=>({fcm:f,data:payload}));if(!subs.length||!st.brand?.vapidPub){const tok=await api.idToken();if(tok&&fm.length)await fetch(PUSH+'/send',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({msgs:fm})});return}
+async function sendPush(t,payload,dl){try{if(DEMO||!PUSH||(!t.uid&&!t.driverId))return;const all=(await api.getSubs(t)),apps=[...new Set(all.filter(x=>x&&x.fcm).map(x=>x.fcm))].slice(-10),subs=all.filter(x=>x&&x.endpoint).slice(-20);if(!subs.length&&!apps.length)return;
+  const fm=apps.map(f=>({fcm:f,data:payload}));if(!subs.length||!st.brand?.vapidPub){const tok=await api.idToken();if(tok&&fm.length)await fetch(PUSH+'/send',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({msgs:fm,delay:dl||0})});return}
   if(!sendPush.k){const j=await api.getVapid();if(!j)return;sendPush.k=await crypto.subtle.importKey('jwk',j,{name:'ECDSA',namedCurve:'P-256'},false,['sign'])}
   const txt=JSON.stringify(payload).slice(0,2500),msgs=await Promise.all(subs.map(async x=>({endpoint:x.endpoint,auth:await vjwt(x.endpoint,sendPush.k),body:b64e(await wpEnc(x,txt))})));
-  const tok=await api.idToken();if(!tok)return;await fetch(PUSH+'/send',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({msgs:[...msgs,...fm]})})}catch(e){console.warn('send push',e)}}
+  const tok=await api.idToken();if(!tok)return;await fetch(PUSH+'/send',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({msgs:[...msgs,...fm],delay:dl||0})})}catch(e){console.warn('send push',e)}}
 
 /* أول ما أي حد يفتح التطبيق: نطلب منه يفعّل الإشعارات (عشان توصله حتى والتطبيق مقفول) */
-function askNotif(){if(window.AndroidApp){try{if(!DEMO&&!AndroidApp.canNotify())AndroidApp.askNotify()}catch(e){}return}if(DEMO||!st.me||st.needPhoto||st.me.status!=='approved'||!$('ov').classList.contains('hide'))return;
+function askNotif(){if(window.AndroidApp){try{if(!DEMO&&!AndroidApp.canNotify()){AndroidApp.askNotify();return}}catch(e){}batAsk();return}if(DEMO||!st.me||st.needPhoto||st.me.status!=='approved'||!$('ov').classList.contains('hide'))return;
   const why=st.me.role==='passenger'?['🚐 العربية وصلت مكانك','✅ الدفع اتأكد والإيصال جاهز','❌ لو التحويل موصلش']:['🎫 حجز جديد في رحلتك','✅ الراكب ركب','📱 تحويل محتاج تأكيدك'];
   const list=`<ul style="line-height:2;padding-inline-start:20px;margin:10px 0">${why.map(x=>`<li>${x}</li>`).join('')}</ul>`;
   if(!('Notification' in window)||!('PushManager' in window)){if(isIOSd&&!standalone()&&!sessionStorage.getItem('mb-nios')){sessionStorage.setItem('mb-nios',1);open(`<h2>🔔 عشان توصلك الإشعارات على الآيفون</h2><p>لازم التطبيق يتثبّت على الشاشة الأول:</p><ol style="line-height:2.1;padding-inline-start:20px"><li>افتح الموقع من <b>Safari</b></li><li>دوس زرار المشاركة <b>⬆️</b></li><li>اختار <b>Add to Home Screen</b></li><li>افتح التطبيق من الأيقونة، وهيطلب منك تفعّل الإشعارات</li></ol><button class="pri w" id="nfOk">تمام</button>`,()=>$('nfOk').onclick=close)}return}
@@ -1500,6 +1548,8 @@ function askNotif(){if(window.AndroidApp){try{if(!DEMO&&!AndroidApp.canNotify())
         if(r==='granted'){await pushSub();toast('الإشعارات اشتغلت ✓');note('الإشعارات شغالة ✓','كده هيوصلك كل جديد حتى والتطبيق مقفول.','ntf-ok')}else if(r==='denied')setTimeout(askNotif,400);render()}});return}
   if(P==='denied'){const k='mb-nden-'+today();if(localStorage.getItem(k))return;try{localStorage.setItem(k,1)}catch(e){}
     open(`<h2>🔕 الإشعارات مقفولة</h2><p>كده مش هيوصلك ${st.me.role==='passenger'?'إن العربية وصلت':'الحجوزات الجديدة'}. افتحها كده:</p><ol style="line-height:2;padding-inline-start:20px"><li>دوس على القفل 🔒 جنب عنوان الموقع فوق (أو ⋮ ← معلومات التطبيق لو مثبّت)</li><li>اختار <b>الأذونات / Permissions</b> ← <b>الإشعارات</b></li><li>خليها <b>سماح / Allow</b>، وبعدين افتح التطبيق تاني</li></ol><p class="mut">ولو موبايلك شاومي أو أوبو أو ريلمي: من الإعدادات خلّي «توفير البطارية» لكروم (أو للتطبيق) <b>بدون قيود</b> عشان الإشعارات توصل والتطبيق مقفول.</p><button class="pri w" id="nfOk">تمام</button>`,()=>$('nfOk').onclick=close)}}
+function batAsk(){try{if(DEMO||!st.me||st.needPhoto||st.me.status!=='approved'||AA('batteryOk',true)||!$('ov').classList.contains('hide'))return;const k='mb-bat',l=+localStorage.getItem(k)||0;if(Date.now()-l<3*864e5)return;localStorage.setItem(k,Date.now())}catch(e){return}
+  open(`<div style="text-align:center"><div style="font-size:54px;line-height:1">🔋</div><h2>خلّي الإشعارات توصلك دايمًا</h2></div><p>الموبايل بيوقف التطبيق عشان يوفّر البطارية، فممكن ${st.me.role==='passenger'?'«العربية وصلت»':'الحجوزات الجديدة'} متوصلش وهو مقفول.</p><p>دوس <b>اسمح</b>، ولما يسألك اختار <b>سماح / Allow</b>.</p><button class="pri w" id="btY" style="min-height:54px;font-size:17px">🔋 اسمح</button><button class="ghost w" id="btN" style="margin-top:8px">بعدين</button><p class="mut" style="font-size:12.5px;margin-top:10px">وفي «حسابي» هتلاقي باقي الخطوات وزرار تجرّب بيه الإشعار.</p>`,()=>{$('btN').onclick=close;$('btY').onclick=()=>{close();AA('askBattery')}})}
 async function fcmSub(){try{if(DEMO||!window.AndroidApp||!st.me)return;const f=AndroidApp.getFcmToken();if(!f)return;const dv=st.me.driverId||'',k='mb-fcm-'+st.me.uid+dv;if(localStorage.getItem(k)===f)return;
   await api.savePush(st.me.uid,{fcm:f},dv);localStorage.setItem(k,f)}catch(e){console.warn('fcm',e)}}
 window.onFcmToken=()=>fcmSub();

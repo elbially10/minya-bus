@@ -38,31 +38,35 @@ async function sendFcm(env, m) {
   if (!env.FCM_SA || typeof m.fcm !== "string" || m.fcm.length > 400) return 400;
   const p = m.data || {};
   const data = { title: S(p.title, 120) || "أبو البنات للرحلات", body: S(p.body, 600), tag: S(p.tag, 80), url: S(p.url, 200).startsWith("/") ? S(p.url, 200) : "/" };
-  const msg = { message: { token: m.fcm, data, android: { priority: "HIGH", ttl: "900s", notification: { title: data.title, body: data.body, tag: data.tag || undefined, channel_id: /^new-/.test(data.tag) ? "book" : /^(pay|rp)-/.test(data.tag) ? "pay" : "trips", sound: "default", default_vibrate_timings: true } }, notification: { title: data.title, body: data.body } } };
+  const msg = { message: { token: m.fcm, data, android: { priority: "HIGH", ttl: "21600s", notification: { title: data.title, body: data.body, tag: data.tag || undefined, channel_id: /^new-/.test(data.tag) ? "book" : /^(pay|rp)-/.test(data.tag) ? "pay" : "trips", sound: "default", default_vibrate_timings: true } }, notification: { title: data.title, body: data.body } } };
   const r = await fetch(`https://fcm.googleapis.com/v1/projects/${PROJECT}/messages:send`, { method: "POST", headers: { authorization: "Bearer " + await googleToken(env), "content-type": "application/json" }, body: JSON.stringify(msg) });
   return r.status;
 }
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const o = req.headers.get("origin") || "";
     const h = { "Access-Control-Allow-Origin": ORIGINS.includes(o) ? o : ORIGINS[0], "Access-Control-Allow-Headers": "content-type,authorization", "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Content-Type": "application/json" };
     const J = (x, st = 200) => new Response(JSON.stringify(x), { status: st, headers: h });
     if (req.method === "OPTIONS") return new Response(null, { headers: h });
     const u = new URL(req.url);
     // ملف التطبيق وبيانات آخر نسخة: دايمًا من الملفات المرفوعة
-    if (env.ASSETS && (u.pathname === "/abu-elbanat.apk" || u.pathname === "/app.json")) return env.ASSETS.fetch(req);
+    if (env.ASSETS && (u.pathname === "/abu-elbanat.apk" || u.pathname === "/app.json")) { const r = await env.ASSETS.fetch(new Request(u.origin + u.pathname, { headers: req.headers, method: req.method })); const h = new Headers(r.headers); h.set("Cache-Control", "no-store"); return new Response(r.body, { status: r.status, headers: h }); }
     if (u.pathname === "/send" && req.method === "POST") {
       try { await verify((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "")); } catch { return J({ error: "auth" }, 401); }
       let b; try { b = await req.json(); } catch { return J({ error: "bad" }, 400); }
       const msgs = Array.isArray(b.msgs) ? b.msgs.slice(0, 20) : [];
-      const res = await Promise.all(msgs.map(async m => {
+      // إشعار تجربة: بيتبعت بعد شوية عشان الشخص يلحق يقفل التطبيق ويشوفه بيوصل
+      const wait = Math.min(Math.max(+b.delay || 0, 0), 25);
+      const run = () => Promise.all(msgs.map(async m => {
         try {
           if (m.fcm) return await sendFcm(env, m);
           const ep = new URL(m.endpoint); if (ep.protocol !== "https:" || !HOSTS.test(ep.hostname)) return 400;
-          const r = await fetch(ep, { method: "POST", body: unb64u(m.body), headers: { Authorization: String(m.auth || ""), "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "900", Urgency: "high" } });
+          const r = await fetch(ep, { method: "POST", body: unb64u(m.body), headers: { Authorization: String(m.auth || ""), "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "21600", Urgency: "high" } });
           return r.status;
         } catch { return 500; }
       }));
+      if (wait && ctx) { ctx.waitUntil(new Promise(k => setTimeout(k, wait * 1000)).then(run)); return J({ queued: msgs.length }); }
+      const res = await run();
       return J({ res });
     }
     return J({ ok: true, app: "minya-push", fcm: !!env.FCM_SA });

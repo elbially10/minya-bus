@@ -83,6 +83,15 @@ public class MainActivity extends Activity {
                 try { startActivityForResult(p.createIntent(), 7); } catch (Exception e) { fileCb = null; return false; }
                 return true;
             }
+            @Override public void onPermissionRequest(PermissionRequest pr) {
+                runOnUiThread(() -> {
+                    boolean cam = false; for (String r : pr.getResources()) if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) cam = true;
+                    if (!cam) { pr.deny(); return; }
+                    if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                        camReq = pr; requestPermissions(new String[]{Manifest.permission.CAMERA}, 11);
+                    } else pr.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                });
+            }
             @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
                 if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
                     geoCb = cb; geoOrigin = origin;
@@ -176,7 +185,12 @@ public class MainActivity extends Activity {
         } else super.onActivityResult(req, res, data);
     }
 
+    PermissionRequest camReq;
     @Override public void onRequestPermissionsResult(int req, String[] p, int[] r) {
+        if (req == 11 && camReq != null) {
+            if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) camReq.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE}); else camReq.deny();
+            camReq = null; return;
+        }
         if (req == 10) {
             boolean ok = r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED;
             if (ok && pendingLive) startLiveNow();
@@ -238,5 +252,44 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String getSharedText() { String x = sharedText; sharedText = ""; return x; }
         @JavascriptInterface public String getFcmToken() { return PushService.token(MainActivity.this); }
         @JavascriptInterface public void openExternal(String url) { runOnUiThread(() -> openOutside(Uri.parse(url))); }
+        /** البطارية: لو الموبايل مسموحله يوقف التطبيق، الإشعارات ممكن متوصلش والتطبيق مقفول */
+        @JavascriptInterface public boolean batteryOk() {
+            if (Build.VERSION.SDK_INT < 23) return true;
+            try { return ((android.os.PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName()); } catch (Exception e) { return true; }
+        }
+        @JavascriptInterface public void askBattery() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT < 23) return;
+                try { startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); }
+                catch (Exception e) { try { startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } catch (Exception x) { appInfo(); } }
+            });
+        }
+        /** التشغيل التلقائي (تكنو وإنفينكس وشاومي وأوبو وفيفو وهواوي)، ولو مفيش: صفحة معلومات التطبيق */
+        @JavascriptInterface public String openAutostart() {
+            String[][] L = {
+                {"com.transsion.phonemaster", "com.cyin.himgr.autostart.AutoStartActivity"},
+                {"com.transsion.phonemaster", "com.cyin.himgr.applicationmanager.view.activities.AutoStartActivity"},
+                {"com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"},
+                {"com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"},
+                {"com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity"},
+                {"com.oplus.safecenter", "com.oplus.safecenter.startupapp.view.StartupAppListActivity"},
+                {"com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"},
+                {"com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager"},
+                {"com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"},
+                {"com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity"}};
+            for (String[] c : L) {
+                try {
+                    Intent i = new Intent().setComponent(new android.content.ComponentName(c[0], c[1])).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    if (getPackageManager().resolveActivity(i, 0) == null) continue;
+                    startActivity(i); return c[0];
+                } catch (Exception e) { }
+            }
+            runOnUiThread(MainActivity.this::appInfo); return "info";
+        }
+        @JavascriptInterface public String maker() { return String.valueOf(Build.MANUFACTURER); }
+    }
+
+    void appInfo() {
+        try { startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } catch (Exception e) { }
     }
 }
