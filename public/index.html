@@ -697,7 +697,7 @@ async function enter(me){
   $('outBtn').classList.add('hide');$('meBtn').classList.add('hide');if(me){const a=$('meAv');a.dataset.av=me.uid;a.dataset.done='';a.textContent=ini(me.name);a.classList.remove('has');a.style.backgroundImage='';fillAv()}
   $('hello').textContent=me?('أهلاً '+me.name+(me.role!=='passenger'?' · '+roleLabel(me):'')):'منية النصر ⇄ موقف السلام';
   $('scene').classList.toggle('sm',!!me&&me.status==='approved');
-  if(!me){st.view='auth';st.authTab='login';render();setTimeout(openTk,400);return}
+  if(!me){$('ngate')?.remove();st.view='auth';st.authTab='login';render();setTimeout(openTk,400);return}
   offs.push(api.watchMe(me.uid,u=>{if(u&&sig(u)!==sig(st.me)){toast('صلاحياتك اتغيرت');enter(u)}}));setTimeout(()=>{initVapid();pushSub();askNotif();useShared();try{if(window.AndroidApp&&AndroidApp.getSharedText)onSharedImage()}catch(e){}},1500);
   st.needPhoto=0;if(me.role!=='super'&&!DEMO_SKIP_PHOTO){let p='';try{p=await getAvC(me.uid)}catch(e){}if(st.me!==me)return;if(!p){st.needPhoto=1;st.home='me';st.view='me';return render()}}
   if(me.status!=='approved'){st.view='pending';return render()}
@@ -715,7 +715,7 @@ async function enter(me){
   else{offs.push(api.watchMine(me.uid,b=>{st.mine=b;soft();checkArrivals();cxWatch()}));st.view='book'}
   st.home=st.view;const g=new URLSearchParams(location.search).get('go');if(g&&okV(g)){st.view=g;history.replaceState(null,'',location.pathname)}
   hReset();
-  render();setTimeout(openTk,700)}
+  render();nGate();setTimeout(openTk,700)}
 async function doOut(){stopLive(true);st.authBusy=1;await api.logout();enter(null);st.authBusy=0}
 $('outBtn').onclick=()=>open(`<h2>🚪 متأكد إنك عاوز تخرج؟</h2><p class="mut">هتحتاج رقمك والباسورد عشان تدخل تاني.${trk.id?' واللايف لوكيشن هيقف.':''}</p><button class="red w" id="outY">أيوه، اخرج</button><button class="ghost w" id="outN" style="margin-top:8px">لا، خليني</button>`,()=>{$('outN').onclick=close;$('outY').onclick=()=>{close();doOut()}});
 
@@ -1536,7 +1536,34 @@ async function sendPush(t,payload,dl){try{if(DEMO||!PUSH||(!t.uid&&!t.driverId))
   const tok=await api.idToken();if(!tok)return;await fetch(PUSH+'/send',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({msgs:[...msgs,...fm],delay:dl||0})})}catch(e){console.warn('send push',e)}}
 
 /* أول ما أي حد يفتح التطبيق: نطلب منه يفعّل الإشعارات (عشان توصله حتى والتطبيق مقفول) */
-function askNotif(){if(window.AndroidApp){try{if(!DEMO&&!AndroidApp.canNotify()){AndroidApp.askNotify();return}}catch(e){}batAsk();return}if(DEMO||!st.me||st.needPhoto||st.me.status!=='approved'||!$('ov').classList.contains('hide'))return;
+/* بوابة الإشعارات: لازم تتعمل قبل ما تستخدم التطبيق، عشان الإشعارات توصل دايمًا */
+function gateSteps(){const L=(k)=>{try{return !!localStorage.getItem(k)}catch(e){return false}};
+  if(window.AndroidApp)return [
+    {k:'n',t:'🔔 فعّل الإشعارات',d:'لما يسألك اختار <b>سماح / Allow</b>.',ok:AA('canNotify',true),b:'فعّل'},
+    {k:'b',t:'🔋 البطارية بدون قيود',d:'لما يسألك اختار <b>سماح / Allow</b>، عشان الموبايل ميقفلش التطبيق.',ok:AA('batteryOk',true),b:'اسمح'},
+    {k:'a',t:'🚀 التشغيل التلقائي',d:'فعّل <b>أبو البنات للرحلات</b> في الصفحة اللي هتفتح، وارجع هنا. ولو فتحت صفحة التطبيق: ادخل <b>البطارية</b> واختار <b>بدون قيود</b>.',ok:L('mb-as'),b:'افتح'}];
+  if(!('Notification' in window)||!('PushManager' in window))return [];
+  const P=Notification.permission,and=/android/i.test(navigator.userAgent);
+  return [{k:'w',t:'🔔 فعّل الإشعارات',d:P==='denied'?'الإشعارات مقفولة: دوس على القفل 🔒 جنب عنوان الموقع ← <b>الأذونات</b> ← <b>الإشعارات</b> ← <b>سماح</b>، وبعدين دوس «اتأكد تاني».':'لما المتصفح يسألك اختار <b>سماح / Allow</b>.',ok:P==='granted',b:P==='denied'?'اتأكد تاني':'فعّل'},
+    ...(and?[{k:'c',t:'🔋 كروم بدون قيود',d:'من إعدادات الموبايل: <b>التطبيقات ← Chrome ← البطارية ← بدون قيود</b>. ولما تخلص دوس «عملتها».',ok:L('mb-cb'),b:'عملتها ✓'}]:[])]}
+function nGate(){if(DEMO||!st.me||st.needPhoto||st.me.status!=='approved'){$('ngate')?.remove();return false}
+  const S=gateSteps(),left=S.filter(x=>!x.ok);if(!left.length){$('ngate')?.remove();pushSub();return false}
+  let g=$('ngate');if(!g){g=document.createElement('div');g.id='ngate';g.style.cssText='position:fixed;inset:0;z-index:9999;background:#071b21;overflow:auto;padding:22px 16px 40px;direction:rtl';document.body.appendChild(g)}
+  const i=S.findIndex(x=>!x.ok);
+  g.innerHTML=`<div style="max-width:480px;margin:0 auto"><div style="text-align:center"><div style="font-size:56px;line-height:1">🔔</div><h2 style="margin:10px 0 4px">خطوات بسيطة قبل ما تبدأ</h2><p class="mut" style="margin:0">عشان ${st.me.role==='passenger'?'«العربية وصلت» والدفع والإيصالات':'الحجوزات الجديدة والتحويلات'} توصلك على طول، <b>حتى والتطبيق مقفول</b>. لازم تعمل الخطوات دي الأول.</p></div>
+    ${S.map((x,j)=>`<div class="gl" style="margin-top:12px;${j===i?'border:2px solid var(--sand)':x.ok?'opacity:.7':'opacity:.5'}"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b style="font-size:16px">${j+1}. ${x.t}</b>${x.ok?'<b style="color:var(--grn)">✓ تمام</b>':j===i?`<button class="pri" data-gs="${x.k}" type="button">${x.b}</button>`:''}</div>${!x.ok&&j===i?`<p class="mut" style="margin:8px 0 0">${x.d}</p>`:''}</div>`).join('')}
+    ${window.AndroidApp?`<p class="mut" style="margin-top:14px;font-size:13px">⚠️ ومتقفلش التطبيق بالسحب من قايمة التطبيقات المفتوحة.${tecno()?' في تكنو: اقفله بعلامة القفل 🔒 من القايمة دي.':''}</p>`:''}
+    <p style="text-align:center;font-size:12px;margin-top:18px;opacity:.7">Designed By Mahmoud Elbialy 01063468432</p></div>`;
+  g.querySelectorAll('[data-gs]').forEach(b=>b.onclick=async()=>{const k=b.dataset.gs;nGate.wait=1;
+    if(k==='n'){if((nGate.nt=(nGate.nt||0)+1)>1){try{AndroidApp.openTone('trips')}catch(e){}}else{try{AndroidApp.askNotify()}catch(e){}}setTimeout(nGate,2500)}
+    else if(k==='b')AA('askBattery');
+    else if(k==='a'){try{localStorage.setItem('mb-as',1)}catch(e){}try{AndroidApp.openAutostart()}catch(e){}}
+    else if(k==='w'){if(Notification.permission==='default'){try{await Notification.requestPermission()}catch(e){}}nGate()}
+    else if(k==='c'){try{localStorage.setItem('mb-cb',1)}catch(e){}nGate()}});
+  return true}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&$('ngate'))setTimeout(nGate,500)});
+setInterval(()=>{if($('ngate'))nGate()},4000);
+function askNotif(){if(nGate())return;if(window.AndroidApp){try{if(!DEMO&&!AndroidApp.canNotify()){AndroidApp.askNotify();return}}catch(e){}batAsk();return}if(DEMO||!st.me||st.needPhoto||st.me.status!=='approved'||!$('ov').classList.contains('hide'))return;
   const why=st.me.role==='passenger'?['🚐 العربية وصلت مكانك','✅ الدفع اتأكد والإيصال جاهز','❌ لو التحويل موصلش']:['🎫 حجز جديد في رحلتك','✅ الراكب ركب','📱 تحويل محتاج تأكيدك'];
   const list=`<ul style="line-height:2;padding-inline-start:20px;margin:10px 0">${why.map(x=>`<li>${x}</li>`).join('')}</ul>`;
   if(!('Notification' in window)||!('PushManager' in window)){if(isIOSd&&!standalone()&&!sessionStorage.getItem('mb-nios')){sessionStorage.setItem('mb-nios',1);open(`<h2>🔔 عشان توصلك الإشعارات على الآيفون</h2><p>لازم التطبيق يتثبّت على الشاشة الأول:</p><ol style="line-height:2.1;padding-inline-start:20px"><li>افتح الموقع من <b>Safari</b></li><li>دوس زرار المشاركة <b>⬆️</b></li><li>اختار <b>Add to Home Screen</b></li><li>افتح التطبيق من الأيقونة، وهيطلب منك تفعّل الإشعارات</li></ol><button class="pri w" id="nfOk">تمام</button>`,()=>$('nfOk').onclick=close)}return}
