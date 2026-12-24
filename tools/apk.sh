@@ -49,7 +49,7 @@ cd "$ROOT"; ls -la ~/abu-elbanat.apk; echo "SHA256 $FP"
 mkdir -p push-cf/public; cp ~/abu-elbanat.apk push-cf/public/abu-elbanat.apk
 printf '{"vc":%s,"vn":"1.%s","note":"%s"}\n' "$VC" "$VC" "${MB_NOTE:-}" > push-cf/public/app.json
 if [ -s ~/.cftoken ]; then
-  (cd push-cf && CLOUDFLARE_API_TOKEN="$(tr -d ' \n\r' < ~/.cftoken)" npx -y wrangler@3 deploy 2>&1 | grep -iE "deployed|error|uploaded" | head -4)
+  (cd push-cf && CLOUDFLARE_API_TOKEN="$(tr -d ' \n\r' < ~/.cftoken)" npx -y wrangler@4 deploy 2>&1 | grep -iE "deployed|error|uploaded" | head -4)
   curl -s "https://minya-bus.melbialy10911.workers.dev/app.json?t=$VC"; echo
   curl -s -o /dev/null -w "apk online %{http_code} %{size_download} bytes\n" "https://minya-bus.melbialy10911.workers.dev/abu-elbanat.apk?t=$VC"
 else echo "NO_CFTOKEN: النسخة متنزلتش على السيرفر"; fi

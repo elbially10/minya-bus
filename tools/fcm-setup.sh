@@ -13,8 +13,8 @@ python3 -c "import json,os;print('KEYOK',json.load(open(os.path.expanduser('~/.m
 if [ -s ~/.cftoken ]; then
   export CLOUDFLARE_API_TOKEN="$(tr -d ' \n\r' < ~/.cftoken)"
   cd push-cf
-  npx -y wrangler@3 deploy 2>&1 | grep -iE "deployed|error|https://" | head -5
-  python3 -c "import json,os;print(json.dumps(json.load(open(os.path.expanduser('~/.mbfcm.json')))))" | npx -y wrangler@3 secret put FCM_SA 2>&1 | grep -iE "success|error" | head -3
+  npx -y wrangler@4 deploy 2>&1 | grep -iE "deployed|error|https://" | head -5
+  python3 -c "import json,os;print(json.dumps(json.load(open(os.path.expanduser('~/.mbfcm.json')))))" | npx -y wrangler@4 secret put FCM_SA 2>&1 | grep -iE "success|error" | head -3
   curl -s https://minya-bus.melbialy10911.workers.dev/; echo
 else
   echo "CFTOKEN_NO"
