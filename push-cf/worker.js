@@ -45,11 +45,14 @@ async function sendFcm(env, m) {
 export default {
   async fetch(req, env, ctx) {
     const o = req.headers.get("origin") || "";
-    const h = { "Access-Control-Allow-Origin": ORIGINS.includes(o) ? o : ORIGINS[0], "Access-Control-Allow-Headers": "content-type,authorization", "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Content-Type": "application/json" };
+    const h = { "Access-Control-Allow-Origin": ORIGINS.includes(o) ? o : ORIGINS[0], "Access-Control-Allow-Headers": "content-type,authorization", "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Content-Type": "application/json", "Cache-Control": "no-store" };
     const J = (x, st = 200) => new Response(JSON.stringify(x), { status: st, headers: h });
     if (req.method === "OPTIONS") return new Response(null, { headers: h });
     const u = new URL(req.url);
     // ملف التطبيق وبيانات آخر نسخة: دايمًا من الملفات المرفوعة
+    // اللينك من غير ملف (أو /app.apk أو /download): يحوّل على ملف التطبيق
+    if (req.method === "GET" && (u.pathname === "/app.apk" || u.pathname === "/download" || (u.pathname === "/" && /text\/html/.test(req.headers.get("accept") || ""))))
+      return new Response(null, { status: 302, headers: { Location: "/abu-elbanat.apk?v=" + Date.now(), "Cache-Control": "no-store" } });
     if (env.ASSETS && (u.pathname === "/abu-elbanat.apk" || u.pathname === "/app.json")) { const r = await env.ASSETS.fetch(new Request(u.origin + u.pathname, { headers: req.headers, method: req.method })); const h = new Headers(r.headers); h.set("Cache-Control", "no-store"); return new Response(r.body, { status: r.status, headers: h }); }
     if (u.pathname === "/send" && req.method === "POST") {
       try { await verify((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "")); } catch { return J({ error: "auth" }, 401); }
